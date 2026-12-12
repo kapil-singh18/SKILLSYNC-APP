@@ -289,7 +289,7 @@ export default function PublicProfilePage() {
                     {skill.verified && (
                       <Badge variant="success">
                         <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                        <span>Verified</span>
+                        <span>Verified by assessment</span>
                       </Badge>
                     )}
                   </div>

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import createAssessmentRoutes from './assessmentRoutes.js';
 import createAuthRoutes from './authRoutes.js';
 import healthRoutes from './healthRoutes.js';
 import createProfileRoutes from './profileRoutes.js';
@@ -8,8 +9,10 @@ import createUserRoutes from './userRoutes.js';
 export function createApiRouter({
   emailService,
   uploadService,
+  geminiClient,
   authRateLimitMax,
   avatarRateLimitMax,
+  assessmentStartRateLimitMax,
 } = {}) {
   const router = Router();
 
@@ -21,6 +24,10 @@ export function createApiRouter({
   );
   router.use('/skills', createSkillRoutes());
   router.use('/users', createUserRoutes());
+  router.use(
+    '/assessments',
+    createAssessmentRoutes({ geminiClient, assessmentStartRateLimitMax }),
+  );
 
   return router;
 }
@@ -28,4 +35,5 @@ export function createApiRouter({
 const router = createApiRouter();
 
 export default router;
+
 

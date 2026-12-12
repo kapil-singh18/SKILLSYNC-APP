@@ -357,13 +357,17 @@ export async function updateOwnProfile(user, payload) {
         newlyAddedSkills.push({ name: cleanName, key });
       }
 
+      // Preserve server-controlled verification only when skill stays at the same level
+      const keepVerified = Boolean(
+        previous && previous.verified && previous.level === item.level,
+      );
+
       nextSkills.push({
         name: cleanName,
         key,
         level: item.level,
-        // Server-controlled fields: never accept verified/verifiedAt from client
-        verified: previous ? Boolean(previous.verified) : false,
-        verifiedAt: previous ? previous.verifiedAt || null : null,
+        verified: keepVerified,
+        verifiedAt: keepVerified ? previous.verifiedAt || null : null,
       });
     }
 

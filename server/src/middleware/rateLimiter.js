@@ -72,5 +72,44 @@ export function createSkillSuggestLimiter(maxRequests = 120) {
   });
 }
 
+export function createAssessmentStartLimiter(maxRequests = 10) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many assessment starts. Please try again later.',
+        },
+      });
+    },
+  });
+}
+
+export function createAssessmentLimiter(maxRequests = 120) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many assessment requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;
+
 

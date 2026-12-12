@@ -2,6 +2,7 @@ import app from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import config from './config/env.js';
 import logger from './config/logger.js';
+import { ensureSkillsBootstrapped } from './services/bootstrapService.js';
 
 let server;
 let isShuttingDown = false;
@@ -38,6 +39,7 @@ async function shutdown(signal) {
 async function start() {
   try {
     await connectDB();
+    await ensureSkillsBootstrapped();
 
     server = app.listen(config.PORT, () => {
       logger.info(

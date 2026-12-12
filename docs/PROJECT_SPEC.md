@@ -9,7 +9,8 @@
 - **Module 1 (Foundation, design system, and shell):** Done
 - **Module 2 (Auth + transactional email):** Done
 - **Module 3 (Profiles, roles, avatar, public profile, and skills catalog):** Done
-- **Modules 4–15:** Pending
+- **Module 4 (AI skill assessments and profile verification):** Done
+- **Modules 5–15:** Pending
 
 ---
 
@@ -54,6 +55,9 @@
 - `EMAIL_FROM_ADDRESS` (required in production or when `EMAIL_PROVIDER=brevo`)
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (optional at boot; required by `npm run seed:admin`)
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (required in production; in non-production, missing keys return `503 SERVICE_NOT_CONFIGURED` on avatar endpoints)
+- `GEMINI_API_KEY` (required in production; in non-production, missing key returns `503 SERVICE_NOT_CONFIGURED` when AI generation is required)
+- `GEMINI_MODEL` (default `gemini-2.5-flash`)
+- `GEMINI_TIMEOUT_MS` (default `25000`)
 
 ### Client (`client/.env`)
 - `VITE_API_URL` (backend API base URL, required)
@@ -83,7 +87,24 @@
   - `POST /api/profile/avatar` (10 req/hr/user rate limit, 2 MB JPEG/PNG/WebP magic-byte verification, Cloudinary 512×512 face crop), `DELETE /api/profile/avatar`
   - `GET /api/skills/suggest?q=` (min 2 chars, prefix search sorted by `usageCount`)
   - `GET /api/users/:id` (404 for inactive, unverified, nonexistent, or non-discoverable profiles viewed by non-owners)
-- **Seed Data:** `server/data/skills.json` + idempotent `npm --prefix server run seed:skills`.
+- **Seed Data:** `server/data/skills.json` + idempotent `npm --prefix server run seed:skills` + startup `ensureSkillsBootstrapped()`.
+
+---
+
+## AI Service & Skill Assessments (Module 4)
+
+- **Reusable AI Client (`server/src/services/ai/geminiClient.js`):** Server-side only Gemini REST `generateContent` client (`x-goog-api-key` header, timeout via `AbortController`, 2 retries with backoff on `429`/5xx/network errors, `responseMimeType: 'application/json'`, code-fence stripping via `extractJsonText`, Zod schema validation via `generateJson({ system, prompt, schema, zodSchema, temperature })`). Logs only `{ model, latencyMs, outcome, attempts, statusCode }` (never prompts with user text or API keys). Reused by Modules 5, 6, 10, and 11.
+- **Assessment Rules & Constants (`server/src/config/assessments.js`):**
+  - 10 multiple-choice questions per attempt (`ASSESSMENT_QUESTION_COUNT = 10`), 15-minute duration (`ASSESSMENT_DURATION_MINUTES = 15`), 30-second submit grace window (`ASSESSMENT_GRACE_WINDOW_SECONDS = 30`), 70% pass threshold (`ASSESSMENT_PASS_PERCENT = 70`).
+  - Question bank threshold: minimum 30 active questions per `skillKey + level` (`QUESTION_BANK_MIN_ACTIVE = 30`), generated in batches of 15 (`QUESTION_GENERATION_BATCH_SIZE = 15`) behind an in-process single-flight lock, with per-question Zod validation and SHA-256 deduplication.
+  - Quotas & Abuse Controls: 1 `in_progress` attempt per user (enforced in service + partial unique Mongo index), 24-hour cooldown per failed `skillKey + level`, max 5 attempts per 24 hours across all skills, `POST /api/assessments/start` rate-limited to 10/hour/user, and `POST /api/assessments/questions/:id/report` auto-flags questions after 3 distinct user reports (`QUESTION_REPORT_FLAG_THRESHOLD = 3`).
+- **Verified Skill Invariant:**
+  - Profiles and public profiles label passing skills as **"Verified by assessment"** (never "certified").
+  - `skills[].verified` and `skills[].verifiedAt` are set strictly server-side upon passing an assessment (and promote `skill.level` if the passed assessment level exceeds the profile skill's current level).
+  - Users already verified at a skill level cannot re-take at the same or lower level (`409 ALREADY_VERIFIED`), but may take a strictly higher level.
+  - Changing a verified skill's level or removing and re-adding the skill via `PUT /api/profile` resets `verified: false, verifiedAt: null` on the server (with an explicit confirmation dialog in `SkillEditor.jsx`).
+- **Assessment Endpoints (all protected + email-verified):**
+  - `GET /api/assessments/skills`, `POST /api/assessments/start`, `GET /api/assessments/attempts`, `GET /api/assessments/attempts/:id`, `PUT /api/assessments/attempts/:id/answers`, `POST /api/assessments/attempts/:id/submit`, `POST /api/assessments/questions/:id/report`.
 
 ---
 
@@ -124,7 +145,7 @@
 1. **Module 1:** Foundation, design system, and shell _(Done)_
 2. **Module 2:** Auth + email _(Done)_
 3. **Module 3:** Profiles, roles, and avatar _(Done)_
-4. **Module 4:** Skill assessments + verified skills
+4. **Module 4:** Skill assessments + verified skills _(Done)_
 5. **Module 5:** AI roadmaps
 6. **Module 6:** AI matching + connection/mentorship requests
 7. **Module 7:** Real-time chat (DM + study rooms)

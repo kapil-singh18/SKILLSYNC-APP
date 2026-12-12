@@ -14,8 +14,10 @@ import { createApiRouter } from './routes/index.js';
 export function createApp({
   emailService,
   uploadService,
+  geminiClient,
   authRateLimitMax,
   avatarRateLimitMax,
+  assessmentStartRateLimitMax,
 } = {}) {
   const app = express();
 
@@ -45,8 +47,10 @@ export function createApp({
     createApiRouter({
       emailService,
       uploadService,
+      geminiClient,
       authRateLimitMax,
       avatarRateLimitMax,
+      assessmentStartRateLimitMax,
     }),
   );
 

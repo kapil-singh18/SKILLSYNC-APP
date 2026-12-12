@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { getEnabledAppNavRoutes } from '../../lib/routes';
+import { useAssessmentStore } from '../../store/assessmentStore';
 import { useAuthStore } from '../../store/authStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useUiStore } from '../../store/uiStore';
@@ -65,10 +66,12 @@ export function AppLayout({ children }) {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const resetProfileState = useProfileStore((s) => s.resetProfileState);
+  const resetAssessmentState = useAssessmentStore((s) => s.resetAssessmentState);
   const navigate = useNavigate();
 
   const handleLogout = () => {
     resetProfileState();
+    resetAssessmentState();
     logout();
     navigate('/', { replace: true });
   };

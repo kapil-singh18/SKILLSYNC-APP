@@ -76,6 +76,16 @@ const envSchema = z
     CLOUDINARY_CLOUD_NAME: optionalNonEmpty,
     CLOUDINARY_API_KEY: optionalNonEmpty,
     CLOUDINARY_API_SECRET: optionalNonEmpty,
+    GEMINI_API_KEY: optionalNonEmpty,
+    GEMINI_MODEL: z.string().trim().min(1).default('gemini-2.5-flash'),
+    GEMINI_TIMEOUT_MS: z.coerce
+      .number({
+        invalid_type_error: 'GEMINI_TIMEOUT_MS must be a valid number',
+      })
+      .int('GEMINI_TIMEOUT_MS must be an integer')
+      .min(1000, 'GEMINI_TIMEOUT_MS must be at least 1000ms')
+      .max(120000, 'GEMINI_TIMEOUT_MS cannot exceed 120000ms')
+      .default(25000),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && data.EMAIL_PROVIDER !== 'brevo') {
@@ -127,6 +137,13 @@ const envSchema = z
           message: 'CLOUDINARY_API_SECRET is required in production',
         });
       }
+      if (!data.GEMINI_API_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['GEMINI_API_KEY'],
+          message: 'GEMINI_API_KEY is required in production',
+        });
+      }
     }
   });
 
@@ -153,6 +170,7 @@ export function parseEnv(rawEnv = process.env) {
         result.data.CLOUDINARY_API_KEY &&
         result.data.CLOUDINARY_API_SECRET,
     ),
+    isGeminiConfigured: Boolean(result.data.GEMINI_API_KEY),
   });
 }
 

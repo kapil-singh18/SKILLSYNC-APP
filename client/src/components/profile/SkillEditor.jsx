@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { CheckCircle2, Plus, Search, Trash2 } from 'lucide-react';
 import { suggestSkillsApi } from '../../api/profile';
-import { Badge, Button, Select } from '../ui';
+import { Badge, Button, Modal, Select } from '../ui';
 
 const LEVEL_OPTIONS = [
   { value: 'beginner', label: 'Beginner' },
@@ -28,6 +28,7 @@ export function SkillEditor({
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [localError, setLocalError] = useState('');
+  const [pendingLevelChange, setPendingLevelChange] = useState(null);
 
   const atLimit = value.length >= MAX_SKILLS;
   const displayError = error || localError;
@@ -126,8 +127,36 @@ export function SkillEditor({
     ]);
   };
 
+  const applyLevelChange = (idx, nextLevel) => {
+    onChange?.(
+      value.map((item, i) =>
+        i === idx
+          ? {
+              ...item,
+              level: nextLevel,
+              verified: false,
+              verifiedAt: null,
+            }
+          : item,
+      ),
+    );
+  };
+
   const handleLevelChange = (idx, nextLevel) => {
     if (disabled) return;
+    const target = value[idx];
+    if (!target || target.level === nextLevel) return;
+
+    if (target.verified) {
+      setPendingLevelChange({
+        idx,
+        skillName: target.name,
+        currentLevel: target.level,
+        nextLevel,
+      });
+      return;
+    }
+
     onChange?.(
       value.map((item, i) => (i === idx ? { ...item, level: nextLevel } : item)),
     );
@@ -295,7 +324,7 @@ export function SkillEditor({
                 {skill.verified && (
                   <Badge variant="success">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Verified</span>
+                    <span>Verified by assessment</span>
                   </Badge>
                 )}
               </div>
@@ -328,6 +357,50 @@ export function SkillEditor({
           Start typing to pick from the catalog or add any skill manually. Verified badges are earned through skill assessments.
         </p>
       )}
+
+      <Modal
+        open={Boolean(pendingLevelChange)}
+        onClose={() => setPendingLevelChange(null)}
+        title="Remove skill verification?"
+        description="Changing the proficiency level of a verified skill clears its verification status."
+        size="sm"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setPendingLevelChange(null)}
+            >
+              Keep current level
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => {
+                if (pendingLevelChange) {
+                  applyLevelChange(
+                    pendingLevelChange.idx,
+                    pendingLevelChange.nextLevel,
+                  );
+                  setPendingLevelChange(null);
+                }
+              }}
+            >
+              Change level
+            </Button>
+          </>
+        }
+      >
+        {pendingLevelChange && (
+          <p className="text-sm text-muted leading-relaxed">
+            Changing <span className="font-medium text-foreground">{pendingLevelChange.skillName}</span>{' '}
+            from <span className="capitalize font-medium text-foreground">{pendingLevelChange.currentLevel}</span>{' '}
+            to <span className="capitalize font-medium text-foreground">{pendingLevelChange.nextLevel}</span>{' '}
+            removes its <span className="font-medium text-foreground">Verified by assessment</span> status
+            when you save. You will need to pass an assessment at the new level to verify it again.
+          </p>
+        )}
+      </Modal>
     </div>
   );
 }

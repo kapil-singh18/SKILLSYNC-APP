@@ -1,10 +1,13 @@
 import { lazy } from 'react';
-import { LayoutDashboard, User } from 'lucide-react';
+import { Award, LayoutDashboard, User } from 'lucide-react';
 
 const LandingPage = lazy(() => import('../pages/LandingPage'));
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
 const PublicProfilePage = lazy(() => import('../pages/PublicProfilePage'));
+const AssessmentsPage = lazy(() => import('../pages/AssessmentsPage'));
+const AssessmentAttemptPage = lazy(() => import('../pages/AssessmentAttemptPage'));
+const AssessmentResultPage = lazy(() => import('../pages/AssessmentResultPage'));
 const TermsPage = lazy(() => import('../pages/TermsPage'));
 const PrivacyPage = lazy(() => import('../pages/PrivacyPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
@@ -105,6 +108,34 @@ export const routeRegistry = [
       icon: User,
       enabled: true,
     },
+  },
+  {
+    path: '/assessments',
+    element: AssessmentsPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: {
+      label: 'Assessments',
+      icon: Award,
+      enabled: true,
+    },
+  },
+  {
+    path: '/assessments/attempt/:id',
+    element: AssessmentAttemptPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/assessments/attempt/:id/result',
+    element: AssessmentResultPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
   },
   {
     path: '/u/:id',

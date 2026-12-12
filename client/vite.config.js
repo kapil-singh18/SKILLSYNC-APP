@@ -6,6 +6,18 @@ import { defineConfig } from 'vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const proxyConfig = {
+  '/api': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+  },
+  '/socket.io': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+    ws: true,
+  },
+};
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -14,7 +26,11 @@ export default defineConfig({
     },
   },
   server: {
+    proxy: proxyConfig,
     hmr: process.env.DISABLE_HMR !== 'true',
     watch: process.env.DISABLE_HMR === 'true' ? null : {},
+  },
+  preview: {
+    proxy: proxyConfig,
   },
 });

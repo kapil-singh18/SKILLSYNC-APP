@@ -2,14 +2,32 @@ import axios from 'axios';
 import config from '../lib/config';
 
 let getAccessToken = () => null;
+let onUnauthorized = null;
 
 /**
- * Registers a token getter from the auth store (wired in Module 2).
+ * Registers a token getter from the auth store.
  * @param {() => string | null | undefined} getter
  */
 export function registerAuthTokenGetter(getter) {
   getAccessToken = typeof getter === 'function' ? getter : () => null;
 }
+
+/**
+ * Registers a handler invoked when a protected/non-auth request receives 401.
+ * @param {(url: string) => void} handler
+ */
+export function registerUnauthorizedHandler(handler) {
+  onUnauthorized = typeof handler === 'function' ? handler : null;
+}
+
+const PUBLIC_AUTH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/verify-email',
+  '/auth/resend-verification',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+];
 
 export class ApiClientError extends Error {
   constructor({
@@ -86,7 +104,21 @@ http.interceptors.request.use(
 
 http.interceptors.response.use(
   (response) => response,
-  (error) => Promise.reject(normalizeApiError(error)),
+  (error) => {
+    const normalized = normalizeApiError(error);
+    const reqUrl = String(error?.config?.url || '');
+    const isPublicAuth = PUBLIC_AUTH_PATHS.some((path) => reqUrl.includes(path));
+
+    if (
+      normalized.status === 401 &&
+      !isPublicAuth &&
+      !reqUrl.includes('/auth/me')
+    ) {
+      onUnauthorized?.(reqUrl);
+    }
+
+    return Promise.reject(normalized);
+  },
 );
 
 export default http;

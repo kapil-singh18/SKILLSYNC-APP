@@ -3,48 +3,105 @@ import { z } from 'zod';
 
 dotenv.config();
 
-const envSchema = z.object({
-  PORT: z.coerce
-    .number({
-      invalid_type_error: 'PORT must be a valid number',
-    })
-    .int('PORT must be an integer')
-    .min(1, 'PORT must be between 1 and 65535')
-    .max(65535, 'PORT must be between 1 and 65535')
-    .default(5000),
-  NODE_ENV: z
-    .enum(['development', 'test', 'production'], {
-      errorMap: () => ({
-        message: 'NODE_ENV must be one of: development, test, production',
-      }),
-    })
-    .default('development'),
-  MONGO_URI: z
-    .string({
-      required_error: 'MONGO_URI is required',
-    })
-    .trim()
-    .min(1, 'MONGO_URI is required')
-    .refine(
-      (val) => val.startsWith('mongodb://') || val.startsWith('mongodb+srv://'),
-      'MONGO_URI must start with mongodb:// or mongodb+srv://',
-    ),
-  CLIENT_URL: z
-    .string({
-      required_error: 'CLIENT_URL is required',
-    })
-    .trim()
-    .min(1, 'CLIENT_URL is required')
-    .url('CLIENT_URL must be a valid URL (e.g. http://localhost:3000)'),
-  LOG_LEVEL: z
-    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'], {
-      errorMap: () => ({
-        message:
-          'LOG_LEVEL must be one of: fatal, error, warn, info, debug, trace, silent',
-      }),
-    })
-    .default('info'),
-});
+const optionalNonEmpty = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+  z.string().trim().min(1).optional(),
+);
+
+const optionalEmail = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+  z.string().trim().email('Must be a valid email address').optional(),
+);
+
+const envSchema = z
+  .object({
+    PORT: z.coerce
+      .number({
+        invalid_type_error: 'PORT must be a valid number',
+      })
+      .int('PORT must be an integer')
+      .min(1, 'PORT must be between 1 and 65535')
+      .max(65535, 'PORT must be between 1 and 65535')
+      .default(5000),
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'], {
+        errorMap: () => ({
+          message: 'NODE_ENV must be one of: development, test, production',
+        }),
+      })
+      .default('development'),
+    MONGO_URI: z
+      .string({
+        required_error: 'MONGO_URI is required',
+      })
+      .trim()
+      .min(1, 'MONGO_URI is required')
+      .refine(
+        (val) => val.startsWith('mongodb://') || val.startsWith('mongodb+srv://'),
+        'MONGO_URI must start with mongodb:// or mongodb+srv://',
+      ),
+    CLIENT_URL: z
+      .string({
+        required_error: 'CLIENT_URL is required',
+      })
+      .trim()
+      .min(1, 'CLIENT_URL is required')
+      .url('CLIENT_URL must be a valid URL (e.g. http://localhost:3000)'),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'], {
+        errorMap: () => ({
+          message:
+            'LOG_LEVEL must be one of: fatal, error, warn, info, debug, trace, silent',
+        }),
+      })
+      .default('info'),
+    JWT_SECRET: z
+      .string({
+        required_error: 'JWT_SECRET is required',
+      })
+      .min(32, 'JWT_SECRET must be at least 32 characters long'),
+    JWT_EXPIRES_IN: z.string().trim().min(1).default('7d'),
+    EMAIL_PROVIDER: z
+      .enum(['brevo', 'console'], {
+        errorMap: () => ({
+          message: 'EMAIL_PROVIDER must be one of: brevo, console',
+        }),
+      })
+      .default('console'),
+    BREVO_API_KEY: optionalNonEmpty,
+    EMAIL_FROM_NAME: z.string().trim().min(1).default('SkillSync'),
+    EMAIL_FROM_ADDRESS: optionalEmail,
+    ADMIN_EMAIL: optionalEmail,
+    ADMIN_PASSWORD: optionalNonEmpty,
+  })
+  .superRefine((data, ctx) => {
+    if (data.NODE_ENV === 'production' && data.EMAIL_PROVIDER !== 'brevo') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['EMAIL_PROVIDER'],
+        message: 'EMAIL_PROVIDER must be "brevo" in production',
+      });
+    }
+
+    if (data.NODE_ENV === 'production' || data.EMAIL_PROVIDER === 'brevo') {
+      if (!data.BREVO_API_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['BREVO_API_KEY'],
+          message:
+            'BREVO_API_KEY is required when EMAIL_PROVIDER is "brevo" or in production',
+        });
+      }
+      if (!data.EMAIL_FROM_ADDRESS) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['EMAIL_FROM_ADDRESS'],
+          message:
+            'EMAIL_FROM_ADDRESS is required when EMAIL_PROVIDER is "brevo" or in production',
+        });
+      }
+    }
+  });
 
 export function parseEnv(rawEnv = process.env) {
   const result = envSchema.safeParse(rawEnv);

@@ -16,4 +16,22 @@ export const generalLimiter = rateLimit({
   },
 });
 
+export function createAuthLimiter(maxRequests = 10) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many authentication attempts, please try again later.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

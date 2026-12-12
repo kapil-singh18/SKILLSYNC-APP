@@ -3,3 +3,7 @@ process.env.PORT = '5001';
 process.env.MONGO_URI = 'mongodb://localhost:27017/skillsync_test';
 process.env.CLIENT_URL = 'http://localhost:3000';
 process.env.LOG_LEVEL = 'silent';
+process.env.JWT_SECRET = 'test-jwt-secret-must-be-at-least-32-characters-long';
+process.env.JWT_EXPIRES_IN = '7d';
+process.env.EMAIL_PROVIDER = 'console';
+process.env.EMAIL_FROM_NAME = 'SkillSync';

@@ -4,6 +4,14 @@
 
 ---
 
+## Module Status
+
+- **Module 1 (Foundation, design system, and shell):** Done
+- **Module 2 (Auth + transactional email):** Done
+- **Modules 3–15:** Pending
+
+---
+
 ## Binding Rules (Apply to This and Every Future Module)
 
 1. Follow this specification exactly. Do NOT add features, pages, libraries, or UI elements that are not listed. Do NOT remove or rename anything listed. Do NOT swap any technology.
@@ -17,8 +25,8 @@
 
 ## Locked Stack
 
-- **Client:** React 18 + Vite, TailwindCSS, React Router v6 (lazy-loaded routes), Zustand, Axios, `lucide-react`
-- **Server:** Node.js 20+, Express 4.x (pinned to 4.x, do NOT upgrade to 5.x), Mongoose, Socket.io (added in Module 7), Zod for validation, `pino` + `pino-http` for logging
+- **Client:** React 18 + Vite, TailwindCSS, React Router v6 (lazy-loaded routes), Zustand, Axios, `lucide-react`, `zod`
+- **Server:** Node.js 20+, Express 4.x (pinned to 4.x, do NOT upgrade to 5.x), Mongoose, Socket.io (added in Module 7), Zod for validation, `pino` + `pino-http` for logging, `bcryptjs`, `jsonwebtoken`
 - **Database:** MongoDB Atlas
 - **Auth:** Custom JWT + `bcryptjs` (Module 2)
 - **Email:** Brevo transactional HTTP API (Module 2)
@@ -26,6 +34,39 @@
 - **Files:** Cloudinary
 - **Jobs Data:** Adzuna API
 - **Deploy:** Vercel (client), Render (server), Atlas (db)
+
+---
+
+## Environment Variables
+
+### Server (`server/.env`)
+- `PORT` (default `5000`)
+- `NODE_ENV` (`development | test | production`)
+- `MONGO_URI` (MongoDB Atlas URI, required)
+- `CLIENT_URL` (allowed CORS origin and link base URL, required)
+- `LOG_LEVEL` (`fatal | error | warn | info | debug | trace | silent`)
+- `JWT_SECRET` (required, minimum 32 characters)
+- `JWT_EXPIRES_IN` (default `7d`)
+- `EMAIL_PROVIDER` (`brevo | console`; must be `brevo` in production)
+- `BREVO_API_KEY` (required in production or when `EMAIL_PROVIDER=brevo`)
+- `EMAIL_FROM_NAME` (default `SkillSync`)
+- `EMAIL_FROM_ADDRESS` (required in production or when `EMAIL_PROVIDER=brevo`)
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD` (optional at boot; required by `npm run seed:admin`)
+
+### Client (`client/.env`)
+- `VITE_API_URL` (backend API base URL, required)
+
+---
+
+## Authentication & Token Strategy
+
+- **Token Strategy:** A 7-day (`JWT_EXPIRES_IN=7d`) bearer token stored client-side in `localStorage` (`skillsync-auth` via Zustand `persist`, storing only `token`) with server-side revocation via `User.tokenVersion`. Every protected API request verifies the JWT signature, expiry, user existence, `isActive`, and exact match between `payload.tv` and `user.tokenVersion`.
+- **Auth Flow:**
+  1. `POST /api/auth/register` validates inputs, hashes password with `bcryptjs` (cost 12), creates a `learner` account (`role` cannot be set by client), stores only a SHA-256 hash of a 24h verification token, and sends a verification email via Brevo (`console` in non-production dev).
+  2. `POST /api/auth/verify-email` hashes the submitted token, verifies non-expiry, sets `emailVerified: true`, and clears token fields.
+  3. `POST /api/auth/login` runs constant-cost bcrypt comparison (including a dummy hash for unknown emails), locks accounts for 15 minutes after 5 consecutive failures (`423 ACCOUNT_LOCKED`), blocks unverified (`403 EMAIL_NOT_VERIFIED`) and disabled (`403 ACCOUNT_DISABLED`) accounts, and returns `{ token, user }` via `toSafeJSON()`.
+  4. `POST /api/auth/forgot-password` / `POST /api/auth/reset-password` (30m expiry, 60s resend cooldown) and `POST /api/auth/change-password` / `POST /api/auth/logout-all` increment `tokenVersion` to immediately revoke prior sessions and send security notices.
+  5. Client hydrates session on boot with `GET /api/auth/me` while displaying `PageSkeleton`, attaches `Authorization: Bearer <token>` via Axios interceptor, and clears session + redirects to `/login` with a toast on non-auth `401` responses.
 
 ---
 
@@ -44,7 +85,7 @@
 ## Full Feature List
 
 - **Foundation & Design System:** Express 4 API shell with Zod env validation, Mongoose Atlas connection, security middleware, standardized JSON envelopes, health/readiness endpoints; React 18 SPA with token-driven dual-theme UI library, route registry, `PublicLayout`, `AppLayout`, landing page, and workspace shell.
-- **Authentication & Email:** Custom JWT access/refresh auth with `bcryptjs`, email verification, password reset via Brevo transactional HTTP API.
+- **Authentication & Email:** Custom JWT bearer auth with `bcryptjs`, email verification, password reset, security notices via Brevo transactional HTTP API, account lockout, and server-side `tokenVersion` revocation.
 - **Profiles, Roles & Avatar:** Student, Mentor, and Job Seeker personas; editable profiles, goals, availability, and Cloudinary avatar uploads.
 - **Skill Assessments & Verified Skills:** Timed/structured skill assessments producing verified skill records on user profiles.
 - **AI Roadmaps:** Gemini-powered personalized learning roadmaps with milestones and progress tracking.
@@ -63,8 +104,8 @@
 
 ## 15-Module Roadmap
 
-1. **Module 1:** Foundation, design system, and shell
-2. **Module 2:** Auth + email
+1. **Module 1:** Foundation, design system, and shell _(Done)_
+2. **Module 2:** Auth + email _(Done)_
 3. **Module 3:** Profiles, roles, and avatar
 4. **Module 4:** Skill assessments + verified skills
 5. **Module 5:** AI roadmaps

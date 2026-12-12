@@ -1,8 +1,9 @@
-import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
+import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { getEnabledAppNavRoutes } from '../../lib/routes';
+import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
-import { Drawer, IconButton, Tooltip } from '../ui';
+import { Avatar, Badge, Drawer, Dropdown, IconButton, Tooltip } from '../ui';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -52,6 +53,15 @@ export function AppLayout({ children }) {
   const toggleSidebarCollapsed = useUiStore((s) => s.toggleSidebarCollapsed);
   const mobileSidebarOpen = useUiStore((s) => s.mobileSidebarOpen);
   const setMobileSidebarOpen = useUiStore((s) => s.setMobileSidebarOpen);
+
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/', { replace: true });
+  };
 
   return (
     <div className="min-h-screen flex bg-background text-foreground">
@@ -119,10 +129,38 @@ export function AppLayout({ children }) {
             </IconButton>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 sm:gap-3">
             <ThemeToggle />
-            {/* Empty user menu slot reserved for Module 2 Auth */}
-            <div className="empty:hidden" data-slot="user-menu" />
+            {user && (
+              <Dropdown
+                align="right"
+                trigger={
+                  <button
+                    type="button"
+                    aria-label="Account menu"
+                    className="inline-flex items-center gap-2.5 min-h-[40px] pl-1.5 pr-2.5 py-1 rounded-md border border-border bg-surface-raised hover:bg-surface transition-colors duration-150 cursor-pointer"
+                  >
+                    <Avatar name={user.name} size="xs" />
+                    <span className="hidden sm:inline text-sm font-medium text-foreground max-w-[140px] truncate">
+                      {user.name}
+                    </span>
+                    <Badge variant="accent" className="hidden md:inline-flex capitalize">
+                      {user.role}
+                    </Badge>
+                    <ChevronDown className="h-3.5 w-3.5 text-muted shrink-0" aria-hidden="true" />
+                  </button>
+                }
+                items={[
+                  {
+                    id: 'logout',
+                    label: 'Log out',
+                    icon: <LogOut className="h-4 w-4" />,
+                    danger: true,
+                    onClick: handleLogout,
+                  },
+                ]}
+              />
+            )}
           </div>
         </header>
 

@@ -1,5 +1,11 @@
-import { Suspense } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { Suspense, useEffect } from 'react';
+import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { registerUnauthorizedHandler } from './api/http';
+import {
+  GuestRoute,
+  ProtectedRoute,
+  RoleRoute,
+} from './components/auth/RouteGuards';
 import { AppLayout } from './components/layout/AppLayout';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { PageSkeleton } from './components/layout/PageSkeleton';
@@ -7,6 +13,8 @@ import { PublicLayout } from './components/layout/PublicLayout';
 import { ToastViewport } from './components/ui';
 import { routeRegistry } from './lib/routes';
 import NotFoundPage from './pages/NotFoundPage';
+import { useAuthStore } from './store/authStore';
+import { useToastStore } from './store/toastStore';
 
 function withLayout(layout, element) {
   if (layout === 'app') {
@@ -15,10 +23,56 @@ function withLayout(layout, element) {
   return <PublicLayout>{element}</PublicLayout>;
 }
 
+function withGuard(route, element) {
+  if (route.guard === 'protected') {
+    return <ProtectedRoute>{element}</ProtectedRoute>;
+  }
+  if (route.guard === 'guest') {
+    return <GuestRoute>{element}</GuestRoute>;
+  }
+  if (route.guard === 'role') {
+    return (
+      <RoleRoute allowedRoles={route.roles || []}>{element}</RoleRoute>
+    );
+  }
+  return element;
+}
+
+function AuthSessionBridge() {
+  const fetchMe = useAuthStore((s) => s.fetchMe);
+  const logout = useAuthStore((s) => s.logout);
+  const addToast = useToastStore((s) => s.addToast);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    fetchMe();
+  }, [fetchMe]);
+
+  useEffect(() => {
+    registerUnauthorizedHandler(() => {
+      const hadToken = Boolean(useAuthStore.getState().token);
+      logout();
+      if (hadToken) {
+        addToast({
+          variant: 'warning',
+          title: 'Your session expired',
+          description: 'Please sign in again to continue.',
+        });
+      }
+      navigate('/login', { replace: true });
+    });
+
+    return () => registerUnauthorizedHandler(null);
+  }, [logout, addToast, navigate]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
+        <AuthSessionBridge />
         <Suspense fallback={<PageSkeleton />}>
           <Routes>
             {routeRegistry.map((route) => {
@@ -27,7 +81,10 @@ export default function App() {
                 <Route
                   key={route.path}
                   path={route.path}
-                  element={withLayout(route.layout, <RouteComponent />)}
+                  element={withGuard(
+                    route,
+                    withLayout(route.layout, <RouteComponent />),
+                  )}
                 />
               );
             })}

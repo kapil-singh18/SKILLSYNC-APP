@@ -9,9 +9,9 @@ import errorHandler from './middleware/errorHandler.js';
 import notFound from './middleware/notFound.js';
 import { generalLimiter } from './middleware/rateLimiter.js';
 import requestLogger from './middleware/requestLogger.js';
-import apiRoutes from './routes/index.js';
+import { createApiRouter } from './routes/index.js';
 
-export function createApp() {
+export function createApp({ emailService, authRateLimitMax } = {}) {
   const app = express();
 
   app.set('trust proxy', 1);
@@ -34,7 +34,11 @@ export function createApp() {
   app.use(hpp());
   app.use(requestLogger);
 
-  app.use('/api', generalLimiter, apiRoutes);
+  app.use(
+    '/api',
+    generalLimiter,
+    createApiRouter({ emailService, authRateLimitMax }),
+  );
 
   app.use(notFound);
   app.use(errorHandler);

@@ -5,7 +5,11 @@ const LandingPage = lazy(() => import('../pages/LandingPage'));
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const TermsPage = lazy(() => import('../pages/TermsPage'));
 const PrivacyPage = lazy(() => import('../pages/PrivacyPage'));
-const ComingSoonPage = lazy(() => import('../pages/ComingSoonPage'));
+const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('../pages/auth/RegisterPage'));
+const VerifyEmailPage = lazy(() => import('../pages/auth/VerifyEmailPage'));
+const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
 
 /**
  * Central route registry.
@@ -16,6 +20,7 @@ export const routeRegistry = [
     path: '/',
     element: LandingPage,
     layout: 'public',
+    guard: 'none',
     enabled: true,
     nav: null,
   },
@@ -23,6 +28,7 @@ export const routeRegistry = [
     path: '/terms',
     element: TermsPage,
     layout: 'public',
+    guard: 'none',
     enabled: true,
     nav: null,
   },
@@ -30,27 +36,55 @@ export const routeRegistry = [
     path: '/privacy',
     element: PrivacyPage,
     layout: 'public',
+    guard: 'none',
     enabled: true,
     nav: null,
   },
   {
     path: '/login',
-    element: ComingSoonPage,
+    element: LoginPage,
     layout: 'public',
-    enabled: false,
+    guard: 'guest',
+    enabled: true,
     nav: null,
   },
   {
     path: '/register',
-    element: ComingSoonPage,
+    element: RegisterPage,
     layout: 'public',
-    enabled: false,
+    guard: 'guest',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/verify-email',
+    element: VerifyEmailPage,
+    layout: 'public',
+    guard: 'none',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/forgot-password',
+    element: ForgotPasswordPage,
+    layout: 'public',
+    guard: 'guest',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/reset-password',
+    element: ResetPasswordPage,
+    layout: 'public',
+    guard: 'none',
+    enabled: true,
     nav: null,
   },
   {
     path: '/dashboard',
     element: DashboardPage,
     layout: 'app',
+    guard: 'protected',
     enabled: true,
     nav: {
       label: 'Dashboard',

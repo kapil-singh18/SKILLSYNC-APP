@@ -1,11 +1,36 @@
-<div align="center">
+# SkillSync
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Learn together. Grow faster.**
 
-  <h1>Built with AI Studio</h2>
+SkillSync is a peer learning, mentorship, and career readiness platform built as a monorepo (`/client`, `/server`, `/docs`).
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Structure
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- `client/` — React 18 + Vite + TailwindCSS + React Router v6 + Zustand + Axios
+- `server/` — Node.js 20+ + Express 4.x + Mongoose + Zod + Pino
+- `docs/` — Project specification (`PROJECT_SPEC.md`)
 
-</div>
+## Environment Setup
+
+1. Copy `server/.env.example` to `server/.env` and provide `MONGO_URI`, `CLIENT_URL`, `PORT`, `NODE_ENV`, and `LOG_LEVEL`.
+2. Copy `client/.env.example` to `client/.env` and set `VITE_API_URL`.
+
+## Commands
+
+### Server
+```bash
+cd server
+npm install
+npm run dev
+npm test
+npm run lint
+```
+
+### Client
+```bash
+cd client
+npm install
+npm run dev
+npm run build
+npm run lint
+```

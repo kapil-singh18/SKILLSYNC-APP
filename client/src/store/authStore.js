@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
+  changePasswordApi,
   forgotPasswordApi,
   getMeApi,
   loginApi,
@@ -18,6 +19,11 @@ export const useAuthStore = create(
       user: null,
       token: null,
       status: 'idle',
+
+      syncUserSummary: (nextUser) => {
+        if (!nextUser) return;
+        set({ user: nextUser });
+      },
 
       register: async (payload) => {
         return registerApi(payload);
@@ -57,6 +63,18 @@ export const useAuthStore = create(
         } finally {
           get().logout();
         }
+      },
+
+      changePassword: async (payload) => {
+        const data = await changePasswordApi(payload);
+        if (data?.token && data?.user) {
+          set({
+            token: data.token,
+            user: data.user,
+            status: 'authenticated',
+          });
+        }
+        return data;
       },
 
       fetchMe: async () => {

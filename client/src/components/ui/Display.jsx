@@ -46,8 +46,8 @@ function getInitials(name) {
  * User avatar with automatic initials fallback when src is missing or fails to load.
  */
 export function Avatar({ src, name = '', alt, size = 'md', className = '' }) {
-  const [hasError, setHasError] = useState(false);
-  const showImage = Boolean(src) && !hasError;
+  const [failedSrc, setFailedSrc] = useState(null);
+  const showImage = Boolean(src) && failedSrc !== src;
 
   return (
     <span
@@ -59,7 +59,7 @@ export function Avatar({ src, name = '', alt, size = 'md', className = '' }) {
           src={src}
           alt={alt || name}
           referrerPolicy="no-referrer"
-          onError={() => setHasError(true)}
+          onError={() => setFailedSrc(src)}
           className="h-full w-full object-cover"
         />
       ) : (

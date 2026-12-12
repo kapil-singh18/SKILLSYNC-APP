@@ -1,8 +1,10 @@
 import { lazy } from 'react';
-import { LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard, User } from 'lucide-react';
 
 const LandingPage = lazy(() => import('../pages/LandingPage'));
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
+const ProfilePage = lazy(() => import('../pages/ProfilePage'));
+const PublicProfilePage = lazy(() => import('../pages/PublicProfilePage'));
 const TermsPage = lazy(() => import('../pages/TermsPage'));
 const PrivacyPage = lazy(() => import('../pages/PrivacyPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
@@ -91,6 +93,26 @@ export const routeRegistry = [
       icon: LayoutDashboard,
       enabled: true,
     },
+  },
+  {
+    path: '/profile',
+    element: ProfilePage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: {
+      label: 'Profile',
+      icon: User,
+      enabled: true,
+    },
+  },
+  {
+    path: '/u/:id',
+    element: PublicProfilePage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
   },
 ];
 

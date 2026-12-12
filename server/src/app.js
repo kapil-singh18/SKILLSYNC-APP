@@ -11,7 +11,12 @@ import { generalLimiter } from './middleware/rateLimiter.js';
 import requestLogger from './middleware/requestLogger.js';
 import { createApiRouter } from './routes/index.js';
 
-export function createApp({ emailService, authRateLimitMax } = {}) {
+export function createApp({
+  emailService,
+  uploadService,
+  authRateLimitMax,
+  avatarRateLimitMax,
+} = {}) {
   const app = express();
 
   app.set('trust proxy', 1);
@@ -37,7 +42,12 @@ export function createApp({ emailService, authRateLimitMax } = {}) {
   app.use(
     '/api',
     generalLimiter,
-    createApiRouter({ emailService, authRateLimitMax }),
+    createApiRouter({
+      emailService,
+      uploadService,
+      authRateLimitMax,
+      avatarRateLimitMax,
+    }),
   );
 
   app.use(notFound);

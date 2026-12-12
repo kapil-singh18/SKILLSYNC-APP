@@ -1,7 +1,15 @@
-import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import {
+  ChevronDown,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  User,
+} from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { getEnabledAppNavRoutes } from '../../lib/routes';
 import { useAuthStore } from '../../store/authStore';
+import { useProfileStore } from '../../store/profileStore';
 import { useUiStore } from '../../store/uiStore';
 import { Avatar, Badge, Drawer, Dropdown, IconButton, Tooltip } from '../ui';
 import { Logo } from './Logo';
@@ -56,9 +64,11 @@ export function AppLayout({ children }) {
 
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const resetProfileState = useProfileStore((s) => s.resetProfileState);
   const navigate = useNavigate();
 
   const handleLogout = () => {
+    resetProfileState();
     logout();
     navigate('/', { replace: true });
   };
@@ -140,7 +150,11 @@ export function AppLayout({ children }) {
                     aria-label="Account menu"
                     className="inline-flex items-center gap-2.5 min-h-[40px] pl-1.5 pr-2.5 py-1 rounded-md border border-border bg-surface-raised hover:bg-surface transition-colors duration-150 cursor-pointer"
                   >
-                    <Avatar name={user.name} size="xs" />
+                    <Avatar
+                      src={user.avatarUrl || ''}
+                      name={user.name}
+                      size="xs"
+                    />
                     <span className="hidden sm:inline text-sm font-medium text-foreground max-w-[140px] truncate">
                       {user.name}
                     </span>
@@ -151,6 +165,12 @@ export function AppLayout({ children }) {
                   </button>
                 }
                 items={[
+                  {
+                    id: 'profile',
+                    label: 'Profile & Settings',
+                    icon: <User className="h-4 w-4" />,
+                    onClick: () => navigate('/profile'),
+                  },
                   {
                     id: 'logout',
                     label: 'Log out',

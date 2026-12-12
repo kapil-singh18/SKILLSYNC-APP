@@ -8,7 +8,8 @@
 
 - **Module 1 (Foundation, design system, and shell):** Done
 - **Module 2 (Auth + transactional email):** Done
-- **Modules 3–15:** Pending
+- **Module 3 (Profiles, roles, avatar, public profile, and skills catalog):** Done
+- **Modules 4–15:** Pending
 
 ---
 
@@ -26,12 +27,12 @@
 ## Locked Stack
 
 - **Client:** React 18 + Vite, TailwindCSS, React Router v6 (lazy-loaded routes), Zustand, Axios, `lucide-react`, `zod`
-- **Server:** Node.js 20+, Express 4.x (pinned to 4.x, do NOT upgrade to 5.x), Mongoose, Socket.io (added in Module 7), Zod for validation, `pino` + `pino-http` for logging, `bcryptjs`, `jsonwebtoken`
+- **Server:** Node.js 20+, Express 4.x (pinned to 4.x, do NOT upgrade to 5.x), Mongoose, Socket.io (added in Module 7), Zod for validation, `pino` + `pino-http` for logging, `bcryptjs`, `jsonwebtoken`, `cloudinary`, `multer`
 - **Database:** MongoDB Atlas
 - **Auth:** Custom JWT + `bcryptjs` (Module 2)
 - **Email:** Brevo transactional HTTP API (Module 2)
 - **AI:** Google Gemini API, server-side only
-- **Files:** Cloudinary
+- **Files:** Cloudinary (`skillsync/avatars`, 512x512 face-crop, 2 MB max JPEG/PNG/WebP verified by magic bytes)
 - **Jobs Data:** Adzuna API
 - **Deploy:** Vercel (client), Render (server), Atlas (db)
 
@@ -52,6 +53,7 @@
 - `EMAIL_FROM_NAME` (default `SkillSync`)
 - `EMAIL_FROM_ADDRESS` (required in production or when `EMAIL_PROVIDER=brevo`)
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (optional at boot; required by `npm run seed:admin`)
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (required in production; in non-production, missing keys return `503 SERVICE_NOT_CONFIGURED` on avatar endpoints)
 
 ### Client (`client/.env`)
 - `VITE_API_URL` (backend API base URL, required)
@@ -67,6 +69,21 @@
   3. `POST /api/auth/login` runs constant-cost bcrypt comparison (including a dummy hash for unknown emails), locks accounts for 15 minutes after 5 consecutive failures (`423 ACCOUNT_LOCKED`), blocks unverified (`403 EMAIL_NOT_VERIFIED`) and disabled (`403 ACCOUNT_DISABLED`) accounts, and returns `{ token, user }` via `toSafeJSON()`.
   4. `POST /api/auth/forgot-password` / `POST /api/auth/reset-password` (30m expiry, 60s resend cooldown) and `POST /api/auth/change-password` / `POST /api/auth/logout-all` increment `tokenVersion` to immediately revoke prior sessions and send security notices.
   5. Client hydrates session on boot with `GET /api/auth/me` while displaying `PageSkeleton`, attaches `Authorization: Bearer <token>` via Axios interceptor, and clears session + redirects to `/login` with a toast on non-auth `401` responses.
+
+---
+
+## Profiles, Roles, Avatar & Skills Catalog (Module 3)
+
+- **Embedded `User.profile` Subdocument:** `headline` (max 100), `bio` (max 600), `location` (max 80), `timezone` (validated IANA zone), `education` (`institution`, `fieldOfStudy`, `graduationYear` 1980–2100), `skills` (max 25 `{ name, key, level, verified, verifiedAt }`), `interests` (max 15, max 40 chars), `learningGoals` (max 10, max 100 chars), `availability` (max 28 unique `{ day, slot }`), `links` (`github`, `linkedin`, `portfolio` — HTTPS only), `avatar` (`{ url, publicId }`), `isDiscoverable` (default `true`), `mentor` (`expertise` max 10, `yearsOfExperience` 0–50, `statement` max 500, `acceptingMentees` default `true`).
+- **Server-Controlled Verification Rule:** `skills[].verified` and `skills[].verifiedAt` can NEVER be written or modified via client profile endpoints (strict Zod schemas reject them with `422`, and server preserves existing verified flags by normalized `key`). Only Module 4 (Skill Assessments) sets `verified: true`.
+- **Public Projection (`User.toPublicJSON()`):** Strict whitelist returning `{ id, name, role, createdAt, profile }` with `avatar: { url }` (never `publicId`), omitting `email`, auth/lock fields, `isDiscoverable`, and omitting `mentor` whenever `role !== 'mentor'`.
+- **API Endpoints (all protected + email-verified):**
+  - `GET /api/profile`, `PUT /api/profile` (strict `.strict()` schema, HTML/control-char sanitization, catalog upsert)
+  - `PUT /api/profile/role` (`learner` ↔ `mentor`; enforces expertise ≥ 1, yearsOfExperience 0–50, statement ≥ 30 chars when enabling mentor; preserves mentor block in DB on switchback; blocks `admin`)
+  - `POST /api/profile/avatar` (10 req/hr/user rate limit, 2 MB JPEG/PNG/WebP magic-byte verification, Cloudinary 512×512 face crop), `DELETE /api/profile/avatar`
+  - `GET /api/skills/suggest?q=` (min 2 chars, prefix search sorted by `usageCount`)
+  - `GET /api/users/:id` (404 for inactive, unverified, nonexistent, or non-discoverable profiles viewed by non-owners)
+- **Seed Data:** `server/data/skills.json` + idempotent `npm --prefix server run seed:skills`.
 
 ---
 
@@ -86,7 +103,7 @@
 
 - **Foundation & Design System:** Express 4 API shell with Zod env validation, Mongoose Atlas connection, security middleware, standardized JSON envelopes, health/readiness endpoints; React 18 SPA with token-driven dual-theme UI library, route registry, `PublicLayout`, `AppLayout`, landing page, and workspace shell.
 - **Authentication & Email:** Custom JWT bearer auth with `bcryptjs`, email verification, password reset, security notices via Brevo transactional HTTP API, account lockout, and server-side `tokenVersion` revocation.
-- **Profiles, Roles & Avatar:** Student, Mentor, and Job Seeker personas; editable profiles, goals, availability, and Cloudinary avatar uploads.
+- **Profiles, Roles & Avatar:** Learner and Mentor persona switching, editable profiles, skills catalog suggestions, goals, availability grid, HTTPS links, discoverability toggle, Cloudinary avatar uploads, public profile view (`/u/:id`), and account security settings.
 - **Skill Assessments & Verified Skills:** Timed/structured skill assessments producing verified skill records on user profiles.
 - **AI Roadmaps:** Gemini-powered personalized learning roadmaps with milestones and progress tracking.
 - **AI Matching & Connections:** AI-assisted peer and mentor matching plus connection and mentorship request workflows.
@@ -106,7 +123,7 @@
 
 1. **Module 1:** Foundation, design system, and shell _(Done)_
 2. **Module 2:** Auth + email _(Done)_
-3. **Module 3:** Profiles, roles, and avatar
+3. **Module 3:** Profiles, roles, and avatar _(Done)_
 4. **Module 4:** Skill assessments + verified skills
 5. **Module 5:** AI roadmaps
 6. **Module 6:** AI matching + connection/mentorship requests
@@ -119,3 +136,4 @@
 13. **Module 13:** Mentor sessions
 14. **Module 14:** Global search + admin panel + real dashboard
 15. **Module 15:** Landing polish, hardening, tests, API docs, deployment
+

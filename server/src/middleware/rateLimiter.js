@@ -34,4 +34,43 @@ export function createAuthLimiter(maxRequests = 10) {
   });
 }
 
+export function createAvatarUploadLimiter(maxRequests = 10) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many avatar uploads. Please try again in an hour.',
+        },
+      });
+    },
+  });
+}
+
+export function createSkillSuggestLimiter(maxRequests = 120) {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many skill search requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;
+

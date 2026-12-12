@@ -73,6 +73,9 @@ const envSchema = z
     EMAIL_FROM_ADDRESS: optionalEmail,
     ADMIN_EMAIL: optionalEmail,
     ADMIN_PASSWORD: optionalNonEmpty,
+    CLOUDINARY_CLOUD_NAME: optionalNonEmpty,
+    CLOUDINARY_API_KEY: optionalNonEmpty,
+    CLOUDINARY_API_SECRET: optionalNonEmpty,
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && data.EMAIL_PROVIDER !== 'brevo') {
@@ -101,6 +104,30 @@ const envSchema = z
         });
       }
     }
+
+    if (data.NODE_ENV === 'production') {
+      if (!data.CLOUDINARY_CLOUD_NAME) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['CLOUDINARY_CLOUD_NAME'],
+          message: 'CLOUDINARY_CLOUD_NAME is required in production',
+        });
+      }
+      if (!data.CLOUDINARY_API_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['CLOUDINARY_API_KEY'],
+          message: 'CLOUDINARY_API_KEY is required in production',
+        });
+      }
+      if (!data.CLOUDINARY_API_SECRET) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['CLOUDINARY_API_SECRET'],
+          message: 'CLOUDINARY_API_SECRET is required in production',
+        });
+      }
+    }
   });
 
 export function parseEnv(rawEnv = process.env) {
@@ -121,6 +148,11 @@ export function parseEnv(rawEnv = process.env) {
     isProduction: result.data.NODE_ENV === 'production',
     isTest: result.data.NODE_ENV === 'test',
     isDevelopment: result.data.NODE_ENV === 'development',
+    isCloudinaryConfigured: Boolean(
+      result.data.CLOUDINARY_CLOUD_NAME &&
+        result.data.CLOUDINARY_API_KEY &&
+        result.data.CLOUDINARY_API_SECRET,
+    ),
   });
 }
 

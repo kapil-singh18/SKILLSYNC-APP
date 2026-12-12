@@ -10,10 +10,12 @@
     "start": "node src/server.js",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "lint": "eslint src tests scripts",
-    "seed:admin": "node scripts/seedAdmin.js"
+    "seed:admin": "node scripts/seedAdmin.js",
+    "seed:skills": "node scripts/seedSkills.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.9.0",
     "compression": "^1.7.5",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
@@ -24,6 +26,7 @@
     "hpp": "^0.2.3",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.9.5",
+    "multer": "^2.1.1",
     "pino": "^9.6.0",
     "pino-http": "^10.3.0",
     "zod": "^3.24.1"

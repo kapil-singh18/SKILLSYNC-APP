@@ -4,6 +4,7 @@ import { connectDB, disconnectDB } from './config/db.js';
 import config from './config/env.js';
 import logger from './config/logger.js';
 import { ensureSkillsBootstrapped } from './services/bootstrapService.js';
+import { defaultSweeper } from './services/notifications/sweeper.js';
 import { closeSocketServer, initSocketServer } from './socket/index.js';
 
 let server;
@@ -23,6 +24,8 @@ async function shutdown(signal) {
   forceExitTimer.unref();
 
   try {
+    defaultSweeper.stop();
+
     if (io) {
       await closeSocketServer(io);
       logger.info('Socket.io server closed');
@@ -53,6 +56,7 @@ async function start() {
     io = initSocketServer(server);
 
     server.listen(config.PORT, () => {
+      defaultSweeper.start();
       logger.info(
         { port: config.PORT, env: config.NODE_ENV },
         `SkillSync API and Socket.io listening on port ${config.PORT}`,

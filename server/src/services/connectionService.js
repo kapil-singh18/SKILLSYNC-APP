@@ -10,6 +10,7 @@ import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import { sanitizeText } from '../utils/sanitize.js';
 import { emitConnectionEnded } from './chat/realtime.js';
+import { notify } from './notifications/notify.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const PUBLIC_SUMMARY_PROJECTION =
@@ -238,7 +239,15 @@ export async function sendConnectionRequest(
     message: cleanMessage,
   });
 
-  // TODO(Module 8): Emit notification hook for connection/mentorship request sent
+  await notify({
+    type: 'connection_request',
+    userId: recipient._id,
+    actor: requesterId,
+    data: {
+      connectionId: created._id.toString(),
+      connectionType: created.type,
+    },
+  });
 
   return {
     connection: {
@@ -485,7 +494,15 @@ export async function acceptConnectionRequest(userId, connectionId) {
   connection.respondedAt = new Date();
   await connection.save();
 
-  // TODO(Module 8): Emit notification hook when a connection/mentorship request is accepted
+  await notify({
+    type: 'connection_accepted',
+    userId: connection.requester,
+    actor: userId,
+    data: {
+      connectionId: connection._id.toString(),
+      connectionType: connection.type,
+    },
+  });
 
   return {
     connection: {
@@ -517,8 +534,6 @@ export async function declineConnectionRequest(userId, connectionId) {
   connection.respondedAt = now;
   connection.declinedAt = now;
   await connection.save();
-
-  // TODO(Module 8): Emit notification hook when a connection/mentorship request is declined
 
   return {
     connection: {

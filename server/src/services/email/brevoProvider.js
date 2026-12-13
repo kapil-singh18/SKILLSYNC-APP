@@ -12,7 +12,7 @@ export function createBrevoProvider(fetchImpl = globalThis.fetch) {
   return {
     name: 'brevo',
 
-    async send({ to, subject, htmlContent, textContent }) {
+    async send({ to, subject, htmlContent, textContent, headers }) {
       const payload = {
         sender: {
           name: config.EMAIL_FROM_NAME,
@@ -27,6 +27,7 @@ export function createBrevoProvider(fetchImpl = globalThis.fetch) {
         subject,
         htmlContent,
         textContent,
+        ...(headers && Object.keys(headers).length ? { headers } : {}),
       };
 
       let lastError = null;

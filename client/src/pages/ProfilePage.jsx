@@ -11,6 +11,7 @@ import {
 import {
   AvatarUploader,
   AvailabilityGrid,
+  NotificationPreferencesPanel,
   SkillEditor,
   TagInput,
 } from '../components/profile';
@@ -72,6 +73,7 @@ const VALID_TABS = new Set([
   'skills',
   'availability',
   'mentoring',
+  'notifications',
   'account',
 ]);
 
@@ -171,7 +173,8 @@ function serializeComparable(draft, role) {
 export default function ProfilePage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab');
+  const tabParam = searchParams.get('tab');
+  const activeTab = VALID_TABS.has(tabParam) ? tabParam : 'profile';
 
   const user = useAuthStore((s) => s.user);
   const changePassword = useAuthStore((s) => s.changePassword);
@@ -191,9 +194,6 @@ export default function ProfilePage() {
 
   const addToast = useToastStore((s) => s.addToast);
 
-  const [activeTab, setActiveTab] = useState(
-    VALID_TABS.has(initialTab) ? initialTab : 'profile',
-  );
   const [draftEdits, setDraftEdits] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formBannerError, setFormBannerError] = useState('');
@@ -288,7 +288,6 @@ export default function ProfilePage() {
   }, [dirty]);
 
   const handleTabChange = (nextTab) => {
-    setActiveTab(nextTab);
     setSearchParams({ tab: nextTab }, { replace: true });
   };
 
@@ -1300,6 +1299,11 @@ export default function ProfilePage() {
           </Card>
         </div>
       ),
+    },
+    {
+      value: 'notifications',
+      label: 'Notifications',
+      content: <NotificationPreferencesPanel />,
     },
   ];
 

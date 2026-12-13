@@ -19,6 +19,7 @@ import User, { SKILL_LEVELS } from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import { sanitizeText, slugifySkill } from '../utils/sanitize.js';
 import defaultGeminiClient from './ai/geminiClient.js';
+import { notify } from './notifications/notify.js';
 
 // NOTE: In-process single-flight Map deduplicates concurrent question generation
 // within a single Node.js instance. Multi-instance horizontal scaling would require
@@ -214,7 +215,15 @@ async function finalizeAndSaveAttempt(attempt, finalStatus) {
           targetSkill.level = populated.level;
         }
         await owner.save();
-        // TODO(Module 8): Emit skill-verified notification event for user
+        await notify({
+          type: 'skill_verified',
+          userId: owner._id,
+          data: {
+            skillKey: populated.skillKey,
+            skillName: populated.skillName,
+            level: populated.level,
+          },
+        });
       }
     }
   }

@@ -19,6 +19,8 @@ const RoadmapsPage = lazy(() => import('../pages/RoadmapsPage'));
 const RoadmapDetailPage = lazy(() => import('../pages/RoadmapDetailPage'));
 const NetworkPage = lazy(() => import('../pages/NetworkPage'));
 const ChatPage = lazy(() => import('../pages/ChatPage'));
+const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
+const UnsubscribePage = lazy(() => import('../pages/UnsubscribePage'));
 const TermsPage = lazy(() => import('../pages/TermsPage'));
 const PrivacyPage = lazy(() => import('../pages/PrivacyPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
@@ -197,6 +199,22 @@ export const routeRegistry = [
     element: PublicProfilePage,
     layout: 'app',
     guard: 'protected',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/notifications',
+    element: NotificationsPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/unsubscribe',
+    element: UnsubscribePage,
+    layout: 'public',
+    guard: 'none',
     enabled: true,
     nav: null,
   },

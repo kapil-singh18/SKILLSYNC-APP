@@ -17,6 +17,7 @@ import { SKILL_LEVELS } from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import { sanitizeText, slugifySkill } from '../utils/sanitize.js';
 import defaultGeminiClient from './ai/geminiClient.js';
+import { notify } from './notifications/notify.js';
 
 const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -606,6 +607,7 @@ export function createRoadmapService(geminiClient = defaultGeminiClient) {
     }
 
     const now = new Date();
+    const wasCompleted = roadmap.status === 'completed';
     targetStep.completed = Boolean(completed);
     targetStep.completedAt = targetStep.completed ? now : null;
 
@@ -614,7 +616,6 @@ export function createRoadmapService(geminiClient = defaultGeminiClient) {
     if (progress.totalSteps > 0 && progress.completedSteps === progress.totalSteps) {
       roadmap.status = 'completed';
       roadmap.completedAt = roadmap.completedAt || now;
-      // TODO(Module 8): Emit roadmap-completed notification event for user
     } else if (
       roadmap.status === 'completed' &&
       progress.completedSteps < progress.totalSteps
@@ -624,6 +625,17 @@ export function createRoadmapService(geminiClient = defaultGeminiClient) {
     }
 
     await roadmap.save();
+
+    if (!wasCompleted && roadmap.status === 'completed') {
+      await notify({
+        type: 'roadmap_completed',
+        userId,
+        data: {
+          roadmapId: roadmap._id.toString(),
+          title: roadmap.title,
+        },
+      });
+    }
 
     return {
       id: roadmap._id.toString(),

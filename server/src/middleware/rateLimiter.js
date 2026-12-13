@@ -245,4 +245,41 @@ export function createRoomCodeJoinLimiter(maxRequests = 10) {
   });
 }
 
+export function createNotificationReadLimiter(maxRequests = 120) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many notification requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
+export function createUnsubscribeLimiter(maxRequests = 30) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many unsubscribe attempts. Please try again later.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

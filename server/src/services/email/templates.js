@@ -7,12 +7,21 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function buildEmailLayout({ title, greetingName, bodyCopy, ctaLabel, ctaUrl, expiryNote, footerNote }) {
+function buildEmailLayout({
+  title,
+  greetingName,
+  bodyCopy,
+  ctaLabel,
+  ctaUrl,
+  expiryNote,
+  footerNote,
+  footerHtml,
+}) {
   const safeName = escapeHtml(greetingName);
   const safeTitle = escapeHtml(title);
   const safeBody = escapeHtml(bodyCopy);
   const safeExpiry = expiryNote ? escapeHtml(expiryNote) : '';
-  const safeFooter = escapeHtml(footerNote);
+  const resolvedFooter = footerHtml || escapeHtml(footerNote);
   const safeUrl = ctaUrl ? escapeHtml(ctaUrl) : '';
   const safeCtaLabel = ctaLabel ? escapeHtml(ctaLabel) : '';
 
@@ -68,7 +77,7 @@ function buildEmailLayout({ title, greetingName, bodyCopy, ctaLabel, ctaUrl, exp
             ${expiryRow}
             <tr>
               <td style="padding: 20px 0 0 0; border-top: 1px solid #ECEFF4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 12px; line-height: 18px; color: #555C68;">
-                ${safeFooter}
+                ${resolvedFooter}
               </td>
             </tr>
           </table>
@@ -77,6 +86,12 @@ function buildEmailLayout({ title, greetingName, bodyCopy, ctaLabel, ctaUrl, exp
     </table>
   </body>
 </html>`;
+}
+
+function buildNotificationFooterHtml({ manageSettingsUrl, unsubscribeUrl }) {
+  const safeManageUrl = escapeHtml(manageSettingsUrl);
+  const safeUnsubUrl = escapeHtml(unsubscribeUrl);
+  return `You are receiving this because of your SkillSync notification settings.<br /><a href="${safeManageUrl}" style="color: #0E7490; text-decoration: underline;">Manage settings</a> &middot; <a href="${safeUnsubUrl}" style="color: #0E7490; text-decoration: underline;">Unsubscribe</a>`;
 }
 
 export function verificationTemplate({ name, verifyUrl }) {
@@ -161,6 +176,88 @@ export function passwordChangedTemplate({ name, loginUrl }) {
     `Sign in: ${loginUrl}`,
     '',
     'If you did not make this change, reset your password immediately.',
+  ].join('\n');
+
+  return { subject, htmlContent, textContent };
+}
+
+export function notificationEmailTemplate({
+  name,
+  title,
+  body,
+  subject,
+  ctaUrl,
+  manageSettingsUrl,
+  unsubscribeUrl,
+}) {
+  const resolvedSubject = subject || title || 'New notification on SkillSync';
+  const htmlContent = buildEmailLayout({
+    title: title || resolvedSubject,
+    greetingName: name,
+    bodyCopy: body,
+    ctaLabel: 'View on SkillSync',
+    ctaUrl,
+    footerHtml: buildNotificationFooterHtml({
+      manageSettingsUrl,
+      unsubscribeUrl,
+    }),
+  });
+
+  const textContent = [
+    `SkillSync — ${title || resolvedSubject}`,
+    '',
+    `Hi ${name},`,
+    '',
+    body,
+    '',
+    `View on SkillSync: ${ctaUrl}`,
+    '',
+    'You are receiving this because of your SkillSync notification settings.',
+    `Manage settings: ${manageSettingsUrl}`,
+    `Unsubscribe: ${unsubscribeUrl}`,
+  ].join('\n');
+
+  return { subject: resolvedSubject, htmlContent, textContent };
+}
+
+export function unreadMessagesReminderTemplate({
+  name,
+  senderFirstName,
+  unreadCount,
+  ctaUrl,
+  manageSettingsUrl,
+  unsubscribeUrl,
+}) {
+  const count = Math.max(1, Number(unreadCount) || 1);
+  const firstName = String(senderFirstName || 'a connection').trim() || 'a connection';
+  const noun = count === 1 ? 'unread message' : 'unread messages';
+  const subject = `You have ${count} ${noun} from ${firstName} on SkillSync`;
+  const bodyCopy = `You have ${count} ${noun} from ${firstName} waiting in your SkillSync inbox.`;
+
+  const htmlContent = buildEmailLayout({
+    title: `Unread messages from ${firstName}`,
+    greetingName: name,
+    bodyCopy,
+    ctaLabel: 'Open Messages',
+    ctaUrl,
+    footerHtml: buildNotificationFooterHtml({
+      manageSettingsUrl,
+      unsubscribeUrl,
+    }),
+  });
+
+  const textContent = [
+    `SkillSync — Unread messages from ${firstName}`,
+    '',
+    `Hi ${name},`,
+    '',
+    bodyCopy,
+    '',
+    `Open Messages: ${ctaUrl}`,
+    '',
+    'You are receiving this because of your SkillSync notification settings.',
+    `Manage settings: ${manageSettingsUrl}`,
+    `Unsubscribe: ${unsubscribeUrl}`,
   ].join('\n');
 
   return { subject, htmlContent, textContent };

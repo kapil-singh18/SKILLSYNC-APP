@@ -25,6 +25,7 @@ import {
   emitToUser,
   isUserOnline,
 } from './realtime.js';
+import { notify } from '../notifications/notify.js';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -692,6 +693,16 @@ export async function removeRoomMember(user, roomId, targetUserId) {
 
   await emitRoomRemoved(room._id.toString(), [targetUserId], 'removed');
   broadcastRoomUpdated(room);
+
+  await notify({
+    type: 'room_member_removed',
+    userId: targetUserId,
+    actor: user._id,
+    data: {
+      roomId: room._id.toString(),
+      roomName: room.name,
+    },
+  });
 
   return {
     removed: true,

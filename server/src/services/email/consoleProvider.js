@@ -9,7 +9,7 @@ export function createConsoleProvider() {
   return {
     name: 'console',
 
-    async send({ to, subject, actionUrl }) {
+    async send({ to, subject, actionUrl, headers }) {
       const messageId = `console-${Date.now()}`;
 
       logger.info(
@@ -19,6 +19,7 @@ export function createConsoleProvider() {
           to: to.email,
           subject,
           actionUrl: actionUrl || undefined,
+          headers: headers || undefined,
         },
         `EMAIL NOT SENT (console provider)${actionUrl ? ` — Action link: ${actionUrl}` : ''}`,
       );

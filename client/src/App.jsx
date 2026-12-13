@@ -15,6 +15,7 @@ import { routeRegistry } from './lib/routes';
 import NotFoundPage from './pages/NotFoundPage';
 import { useAuthStore } from './store/authStore';
 import { useChatStore } from './store/chatStore';
+import { useNotificationStore } from './store/notificationStore';
 import { useToastStore } from './store/toastStore';
 
 function withLayout(layout, element) {
@@ -53,6 +54,7 @@ function AuthSessionBridge() {
     registerUnauthorizedHandler(() => {
       const hadToken = Boolean(useAuthStore.getState().token);
       useChatStore.getState().resetChatState();
+      useNotificationStore.getState().resetNotificationState();
       logout();
       if (hadToken) {
         addToast({

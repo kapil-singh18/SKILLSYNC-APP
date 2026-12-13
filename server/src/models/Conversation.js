@@ -19,6 +19,10 @@ const readPointerSchema = new Schema(
       ref: 'Message',
       default: null,
     },
+    lastEmailedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { _id: false },
 );

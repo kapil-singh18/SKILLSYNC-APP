@@ -1,0 +1,177 @@
+import {
+  NOTIFICATION_BODY_MAX,
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_LINK_MAX,
+  NOTIFICATION_TITLE_MAX,
+} from '../../config/notifications.js';
+import { isValidInternalNotificationLink } from '../../models/Notification.js';
+import { sanitizeText } from '../../utils/sanitize.js';
+
+function clampPlainText(value, maxLen) {
+  return sanitizeText(String(value ?? '')).slice(0, maxLen).trim();
+}
+
+export function sanitizeInternalLink(rawLink) {
+  if (typeof rawLink !== 'string') {
+    throw new Error('Notification link must be a string.');
+  }
+  const trimmed = rawLink.trim();
+  if (!isValidInternalNotificationLink(trimmed) || trimmed.length > NOTIFICATION_LINK_MAX) {
+    throw new Error(`Invalid internal notification link: "${trimmed}"`);
+  }
+  return trimmed;
+}
+
+const registry = new Map();
+
+/**
+ * Registers a notification type definition cleanly without modifying core service code.
+ * Later modules (applications, sessions, admin) call this on startup.
+ */
+export function registerNotificationType(type, definition) {
+  if (!type || typeof type !== 'string') {
+    throw new Error('Notification type must be a non-empty string.');
+  }
+  if (!NOTIFICATION_CATEGORIES.includes(definition?.category)) {
+    throw new Error(`Invalid notification category for "${type}".`);
+  }
+  if (
+    typeof definition.buildTitle !== 'function' ||
+    typeof definition.buildBody !== 'function' ||
+    typeof definition.buildLink !== 'function'
+  ) {
+    throw new Error(`Notification "${type}" must provide buildTitle, buildBody, and buildLink functions.`);
+  }
+
+  registry.set(type, {
+    type,
+    category: definition.category,
+    emailable: Boolean(definition.emailable),
+    buildTitle: definition.buildTitle,
+    buildBody: definition.buildBody,
+    buildLink: definition.buildLink,
+    buildEmailSubject:
+      typeof definition.buildEmailSubject === 'function'
+        ? definition.buildEmailSubject
+        : (ctx) => definition.buildTitle(ctx),
+    buildCollapseKey:
+      typeof definition.buildCollapseKey === 'function'
+        ? definition.buildCollapseKey
+        : null,
+  });
+}
+
+export function getNotificationDefinition(type) {
+  return registry.get(type) || null;
+}
+
+export function listRegisteredNotificationTypes() {
+  return Array.from(registry.keys());
+}
+
+export function buildNotificationContent(definition, ctx) {
+  const title = clampPlainText(definition.buildTitle(ctx), NOTIFICATION_TITLE_MAX);
+  const body = clampPlainText(definition.buildBody(ctx), NOTIFICATION_BODY_MAX);
+  const link = sanitizeInternalLink(definition.buildLink(ctx));
+  const emailSubject = definition.emailable
+    ? clampPlainText(definition.buildEmailSubject(ctx), NOTIFICATION_TITLE_MAX)
+    : '';
+  const collapseKey = definition.buildCollapseKey
+    ? clampPlainText(definition.buildCollapseKey(ctx), 120) || undefined
+    : undefined;
+
+  if (!title || !body) {
+    throw new Error(`Notification "${definition.type}" produced empty title or body.`);
+  }
+
+  return {
+    title,
+    body,
+    link,
+    emailSubject,
+    collapseKey,
+  };
+}
+
+// --- Built-in Module 8 Types ---
+
+registerNotificationType('connection_request', {
+  category: 'connections',
+  emailable: true,
+  buildTitle: ({ count = 1 }) =>
+    count > 1 ? 'New connection requests' : 'New connection request',
+  buildBody: ({ actorName, data, count = 1 }) => {
+    const who = actorName || 'Someone';
+    if (count > 1) {
+      const others = count - 1;
+      return `${who} and ${others} other ${others === 1 ? 'member' : 'members'} sent you requests.`;
+    }
+    const reqKind =
+      data?.connectionType === 'mentorship'
+        ? 'mentorship'
+        : 'peer connection';
+    return `${who} sent you a ${reqKind} request.`;
+  },
+  buildLink: () => '/network?tab=requests',
+  buildEmailSubject: ({ actorName, count = 1 }) =>
+    count > 1
+      ? 'You have new connection requests on SkillSync'
+      : `${actorName || 'Someone'} sent you a request on SkillSync`,
+  buildCollapseKey: () => 'connection_request',
+});
+
+registerNotificationType('connection_accepted', {
+  category: 'connections',
+  emailable: true,
+  buildTitle: () => 'Connection accepted',
+  buildBody: ({ actorName, data }) => {
+    const who = actorName || 'Your match';
+    const reqKind =
+      data?.connectionType === 'mentorship'
+        ? 'mentorship'
+        : 'peer connection';
+    return `${who} accepted your ${reqKind} request.`;
+  },
+  buildLink: ({ actorId }) => (actorId ? `/u/${actorId}` : '/network?tab=connections'),
+  buildEmailSubject: ({ actorName }) =>
+    `${actorName || 'Someone'} accepted your request on SkillSync`,
+});
+
+registerNotificationType('skill_verified', {
+  category: 'learning',
+  emailable: true,
+  buildTitle: () => 'Skill verified',
+  buildBody: ({ data }) => {
+    const skill = data?.skillName || 'your skill';
+    const level = data?.level ? `${data.level} ` : '';
+    return `You passed the ${level}${skill} assessment.`;
+  },
+  buildLink: () => '/profile?tab=skills',
+  buildEmailSubject: ({ data }) =>
+    `Skill verified: ${data?.skillName || 'SkillSync Assessment'}`,
+});
+
+registerNotificationType('roadmap_completed', {
+  category: 'learning',
+  emailable: true,
+  buildTitle: () => 'Roadmap completed',
+  buildBody: ({ data }) => {
+    const title = data?.title || 'your learning roadmap';
+    return `You completed all steps in "${title}".`;
+  },
+  buildLink: ({ data }) =>
+    data?.roadmapId ? `/roadmaps/${data.roadmapId}` : '/roadmaps',
+  buildEmailSubject: ({ data }) =>
+    `Roadmap completed: ${data?.title || 'SkillSync'}`,
+});
+
+registerNotificationType('room_member_removed', {
+  category: 'system',
+  emailable: false,
+  buildTitle: () => 'Removed from study room',
+  buildBody: ({ data }) => {
+    const roomName = data?.roomName || 'a study room';
+    return `You were removed from "${roomName}".`;
+  },
+  buildLink: () => '/chat',
+});

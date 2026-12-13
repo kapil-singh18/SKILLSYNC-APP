@@ -6,6 +6,7 @@ import createChatRoutes from './chatRoutes.js';
 import createConnectionRoutes from './connectionRoutes.js';
 import healthRoutes from './healthRoutes.js';
 import createMatchingRoutes from './matchingRoutes.js';
+import createNotificationRoutes from './notificationRoutes.js';
 import createProfileRoutes from './profileRoutes.js';
 import createRoadmapRoutes from './roadmapRoutes.js';
 import createSkillRoutes from './skillRoutes.js';
@@ -22,6 +23,7 @@ export function createApiRouter({
   roadmapDailyRateLimitMax,
   connectionCreateRateLimitMax,
   roomCodeJoinRateLimitMax,
+  unsubscribeRateLimitMax,
 } = {}) {
   const router = Router();
 
@@ -52,6 +54,10 @@ export function createApiRouter({
   );
   router.use('/blocks', createBlockRoutes());
   router.use('/chat', createChatRoutes({ roomCodeJoinRateLimitMax }));
+  router.use(
+    '/notifications',
+    createNotificationRoutes({ unsubscribeRateLimitMax }),
+  );
 
   return router;
 }

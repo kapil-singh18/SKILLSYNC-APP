@@ -13,7 +13,8 @@
 - **Module 5 (AI learning roadmaps and progress tracking):** Done
 - **Module 6 (AI matching, connection/mentorship requests, and blocking):** Done
 - **Module 7 (Real-time direct messaging and study rooms via Socket.io):** Done
-- **Modules 8–15:** Pending
+- **Module 8 (Notifications: in-app center, email preferences, DM reminders, unsubscribe):** Done
+- **Modules 9–15:** Pending
 
 ---
 
@@ -184,6 +185,27 @@
 
 ---
 
+## Notifications & Email Preferences (Module 8)
+
+- **No New Environment Variables:** Reuses Module 2 email service (`BREVO_API_KEY`, `EMAIL_PROVIDER`, `EMAIL_FROM_*`), `CLIENT_URL`, and `JWT_SECRET` (derives HMAC-SHA256 unsubscribe tokens via `server/src/utils/unsubscribeToken.js`).
+- **Data Models:**
+  - `Notification` (`server/src/models/Notification.js`): `user`, `type`, `category` (`connections | learning | system`), `title` (max 120), `body` (max 240), `link` (validated internal path starting with `/`, never external URLs or `//`), `actor` (ref), `data` (max 1KB), `inApp` (internal visibility flag), `collapseKey`, `count`, `readAt`, `emailStatus` (`none | pending | sent | skipped | failed`), `emailAfter`, `emailAttempts`, `emailSentAt`, `createdAt`. Indexes: `{ user: 1, createdAt: -1, _id: -1 }`, `{ user: 1, readAt: 1, createdAt: -1, _id: -1 }`, partial `{ emailStatus: 1, emailAfter: 1 }` (`emailStatus === 'pending'`), unique partial `{ user: 1, collapseKey: 1 }` (`collapseKey` is string & `readAt: null`), 90-day TTL on `createdAt`.
+  - `NotificationPreference` (`server/src/models/NotificationPreference.js`): `user` (unique), `emailEnabled` (default `true`), `categories` (`connections`, `learning`, `messages` [email-only], `system`).
+  - `Conversation.reads[].lastEmailedAt`: tracks DM unread reminder cooldown (`6h`) without modifying core chat message/read flows.
+- **Extensible Notification Registry (`server/src/services/notifications/registry.js`):**
+  - Later modules (applications, sessions, admin) register new notification types via `registerNotificationType(type, { category, emailable, buildTitle, buildBody, buildLink, buildEmailSubject?, buildCollapseKey? })` without touching core `notify()` or controller code.
+  - Built-in Module 8 types: `connection_request` (collapsed), `connection_accepted`, `skill_verified`, `roadmap_completed`, `room_member_removed` (`emailable: false`). Declined connection requests, study room messages, and DM bell alerts intentionally do NOT create notifications.
+- **Delivery Rules, Caps & Sweeper (`server/src/services/notifications/notify.js`, `sweeper.js`):**
+  - `notify()` wraps itself in `try/catch` and never fails triggering features; suppresses self-notifications, inactive/unverified targets, blocked actors (either direction), and >20 notifications of the same type per user per hour; pushes `notification:new` & `notification:count` to `user:<id>` when `inApp` is enabled.
+  - In-process 60-second sweeper (`server/src/services/notifications/sweeper.js`): sends delayed (+2m) notification emails atomically via `findOneAndUpdate`, skips notifications read before +2m, retries up to 3 times (`60s` then `5m` backoff), caps all notification & DM reminder emails at `10` per user per 24 hours, sends unread DM reminders (`10m` unread threshold, `6h` cooldown, skips online users & blocked/disconnected pairs, never includes message text), and attaches RFC 8058 `List-Unsubscribe` + `List-Unsubscribe-Post` headers.
+  - Security emails (email verification, password reset, password changed) bypass all notification preferences and unsubscribe.
+  - **Single-Instance Limitation:** The sweeper runs in-process on the API server; on multi-instance setups or Render free-tier instances during sleep, delayed emails run while the single instance is awake.
+- **Endpoints (`/api/notifications`):**
+  - Public: `POST /api/notifications/unsubscribe` (rate-limited, signed token, sets `emailEnabled: false`, generic non-enumerable error).
+  - Protected + Verified: `GET /`, `GET /unread-count`, `PATCH /:id/read`, `POST /read-all`, `DELETE /:id`, `DELETE /?read=true`, `GET /preferences`, `PUT /preferences`.
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -225,7 +247,7 @@
 5. **Module 5:** AI roadmaps _(Done)_
 6. **Module 6:** AI matching + connection/mentorship requests _(Done)_
 7. **Module 7:** Real-time chat (DM + study rooms) _(Done)_
-8. **Module 8:** Notifications (in-app + email)
+8. **Module 8:** Notifications (in-app + email) _(Done)_
 9. **Module 9:** Projects + Kanban
 10. **Module 10:** Resume upload + AI analysis
 11. **Module 11:** Jobs (Adzuna, AI fit score, skill gap)

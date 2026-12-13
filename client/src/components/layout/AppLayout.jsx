@@ -14,12 +14,14 @@ import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
 import { useConnectionStore } from '../../store/connectionStore';
 import { useMatchStore } from '../../store/matchStore';
+import { useNotificationStore } from '../../store/notificationStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useRoadmapStore } from '../../store/roadmapStore';
 import { useToastStore } from '../../store/toastStore';
 import { useUiStore } from '../../store/uiStore';
 import { Avatar, Badge, Drawer, Dropdown, IconButton, Tooltip } from '../ui';
 import { Logo } from './Logo';
+import { NotificationBell } from './NotificationBell';
 import { ThemeToggle } from './ThemeToggle';
 
 function SidebarNavList({
@@ -116,6 +118,18 @@ export function AppLayout({ children }) {
   const resetMatchState = useMatchStore((s) => s.resetMatchState);
   const resetConnectionState = useConnectionStore((s) => s.resetConnectionState);
   const resetChatState = useChatStore((s) => s.resetChatState);
+  const resetNotificationState = useNotificationStore(
+    (s) => s.resetNotificationState,
+  );
+  const fetchNotificationUnreadCount = useNotificationStore(
+    (s) => s.fetchUnreadCount,
+  );
+  const initNotificationRealtime = useNotificationStore(
+    (s) => s.initRealtime,
+  );
+  const teardownNotificationRealtime = useNotificationStore(
+    (s) => s.teardownRealtime,
+  );
   const initRealtime = useChatStore((s) => s.initRealtime);
   const teardownRealtime = useChatStore((s) => s.teardownRealtime);
   const loadUnreadSummary = useChatStore((s) => s.loadUnreadSummary);
@@ -133,6 +147,7 @@ export function AppLayout({ children }) {
     if (!user?.id) return undefined;
     fetchCounts().catch(() => {});
     loadUnreadSummary().catch(() => {});
+    fetchNotificationUnreadCount().catch(() => {});
     initRealtime({
       onAuthError: () => {
         resetProfileState();
@@ -141,6 +156,7 @@ export function AppLayout({ children }) {
         resetMatchState();
         resetConnectionState();
         resetChatState();
+        resetNotificationState();
         logout();
         addToast({
           variant: 'warning',
@@ -150,28 +166,35 @@ export function AppLayout({ children }) {
         navigate('/login', { replace: true });
       },
     });
+    initNotificationRealtime();
 
     const handleFocus = () => {
       fetchCounts().catch(() => {});
       loadUnreadSummary().catch(() => {});
+      fetchNotificationUnreadCount().catch(() => {});
     };
     window.addEventListener('focus', handleFocus);
     return () => {
       window.removeEventListener('focus', handleFocus);
+      teardownNotificationRealtime();
       teardownRealtime();
     };
   }, [
     user?.id,
     fetchCounts,
     loadUnreadSummary,
+    fetchNotificationUnreadCount,
     initRealtime,
+    initNotificationRealtime,
     teardownRealtime,
+    teardownNotificationRealtime,
     resetProfileState,
     resetAssessmentState,
     resetRoadmapState,
     resetMatchState,
     resetConnectionState,
     resetChatState,
+    resetNotificationState,
     logout,
     addToast,
     navigate,
@@ -184,6 +207,7 @@ export function AppLayout({ children }) {
     resetMatchState();
     resetConnectionState();
     resetChatState();
+    resetNotificationState();
     logout();
     navigate('/', { replace: true });
   };
@@ -261,6 +285,7 @@ export function AppLayout({ children }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {user && <NotificationBell />}
             <ThemeToggle />
             {user && (
               <Dropdown

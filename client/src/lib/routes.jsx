@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Award, LayoutDashboard, Map, User } from 'lucide-react';
+import { Award, LayoutDashboard, Map, User, Users } from 'lucide-react';
 
 const LandingPage = lazy(() => import('../pages/LandingPage'));
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
@@ -10,6 +10,7 @@ const AssessmentAttemptPage = lazy(() => import('../pages/AssessmentAttemptPage'
 const AssessmentResultPage = lazy(() => import('../pages/AssessmentResultPage'));
 const RoadmapsPage = lazy(() => import('../pages/RoadmapsPage'));
 const RoadmapDetailPage = lazy(() => import('../pages/RoadmapDetailPage'));
+const NetworkPage = lazy(() => import('../pages/NetworkPage'));
 const TermsPage = lazy(() => import('../pages/TermsPage'));
 const PrivacyPage = lazy(() => import('../pages/PrivacyPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
@@ -158,6 +159,18 @@ export const routeRegistry = [
     guard: 'protected',
     enabled: true,
     nav: null,
+  },
+  {
+    path: '/network',
+    element: NetworkPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: {
+      label: 'Network',
+      icon: Users,
+      enabled: true,
+    },
   },
   {
     path: '/u/:id',

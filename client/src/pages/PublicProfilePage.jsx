@@ -1,15 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  Ban,
   Calendar,
+  Check,
   CheckCircle2,
   ExternalLink,
   Globe,
   GraduationCap,
   MapPin,
+  MoreVertical,
   Pencil,
+  ShieldOff,
+  UserPlus,
   UserX,
+  X,
 } from 'lucide-react';
+import { ConnectModal } from '../components/network/ConnectModal';
 import { AvailabilityGrid } from '../components/profile';
 import {
   Avatar,
@@ -19,11 +26,15 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Dropdown,
   EmptyState,
+  IconButton,
+  Modal,
   Skeleton,
   SkeletonText,
 } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
+import { useConnectionStore } from '../store/connectionStore';
 import { useProfileStore } from '../store/profileStore';
 
 function formatMemberSince(dateStr) {
@@ -45,11 +56,31 @@ export default function PublicProfilePage() {
   const publicStatus = useProfileStore((s) => s.publicStatus);
   const fetchPublicProfile = useProfileStore((s) => s.fetchPublicProfile);
 
+  const relationship = useConnectionStore((s) =>
+    id ? s.statusByUser[id] : undefined,
+  );
+  const fetchStatus = useConnectionStore((s) => s.fetchStatus);
+  const accept = useConnectionStore((s) => s.accept);
+  const decline = useConnectionStore((s) => s.decline);
+  const cancel = useConnectionStore((s) => s.cancel);
+  const block = useConnectionStore((s) => s.block);
+  const unblock = useConnectionStore((s) => s.unblock);
+
+  const [connectModalType, setConnectModalType] = useState(null);
+  const [blockModalOpen, setBlockModalOpen] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+
   useEffect(() => {
     if (id) {
       fetchPublicProfile(id).catch(() => {});
     }
   }, [id, fetchPublicProfile]);
+
+  useEffect(() => {
+    if (id && authUser?.id && id !== authUser.id) {
+      fetchStatus(id).catch(() => {});
+    }
+  }, [id, authUser?.id, fetchStatus]);
 
   if (publicStatus === 'loading' || publicStatus === 'idle') {
     return (
@@ -100,6 +131,22 @@ export default function PublicProfilePage() {
     : [];
   const isOwner = authUser?.id === publicProfile.id;
   const memberSince = formatMemberSince(publicProfile.createdAt);
+  const isAcceptingMentor =
+    publicProfile.role === 'mentor' &&
+    profile.mentor?.acceptingMentees === true;
+
+  const relStatus = relationship?.status || 'none';
+  const relConnId = relationship?.connectionId;
+
+  const runAction = async (fn) => {
+    setActionBusy(true);
+    try {
+      await fn();
+      await fetchStatus(publicProfile.id).catch(() => {});
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
   const externalLinks = [
     links.github ? { label: 'GitHub', href: links.github } : null,
@@ -160,16 +207,187 @@ export default function PublicProfilePage() {
             </div>
           </div>
 
-          {isOwner && (
+          {isOwner ? (
             <Link to="/profile" className="shrink-0">
               <Button type="button" variant="secondary" size="sm">
                 <Pencil className="h-4 w-4" aria-hidden="true" />
                 <span>Edit profile</span>
               </Button>
             </Link>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {relStatus === 'connected' && (
+                <Badge variant="success">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Connected</span>
+                </Badge>
+              )}
+
+              {relStatus === 'pending_sent' && (
+                <>
+                  <Badge variant="neutral">Request sent</Badge>
+                  {relConnId && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={actionBusy}
+                      onClick={() => runAction(() => cancel(relConnId))}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </>
+              )}
+
+              {relStatus === 'pending_received' && relConnId && (
+                <>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    disabled={actionBusy}
+                    onClick={() => runAction(() => accept(relConnId))}
+                  >
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    <span>Accept</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={actionBusy}
+                    onClick={() => runAction(() => decline(relConnId))}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    <span>Decline</span>
+                  </Button>
+                </>
+              )}
+
+              {relStatus === 'blocked_by_me' && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={actionBusy}
+                  onClick={() => runAction(() => unblock(publicProfile.id))}
+                >
+                  <ShieldOff className="h-4 w-4" aria-hidden="true" />
+                  <span>Unblock</span>
+                </Button>
+              )}
+
+              {relStatus === 'none' && (
+                <>
+                  {isAcceptingMentor ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setConnectModalType('mentorship')}
+                      >
+                        <UserPlus className="h-4 w-4" aria-hidden="true" />
+                        <span>Request mentorship</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setConnectModalType('peer')}
+                      >
+                        Connect
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setConnectModalType('peer')}
+                    >
+                      <UserPlus className="h-4 w-4" aria-hidden="true" />
+                      <span>Connect</span>
+                    </Button>
+                  )}
+                </>
+              )}
+
+              {relStatus !== 'blocked_by_me' && (
+                <Dropdown
+                  align="right"
+                  trigger={
+                    <IconButton aria-label="Profile options" size="sm">
+                      <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                    </IconButton>
+                  }
+                  items={[
+                    {
+                      id: 'block',
+                      label: 'Block user',
+                      icon: <Ban className="h-4 w-4" />,
+                      danger: true,
+                      onClick: () => setBlockModalOpen(true),
+                    },
+                  ]}
+                />
+              )}
+            </div>
           )}
         </CardContent>
       </Card>
+
+      {!isOwner && (
+        <>
+          <ConnectModal
+            open={Boolean(connectModalType)}
+            onClose={() => setConnectModalType(null)}
+            targetUser={{
+              id: publicProfile.id,
+              name: publicProfile.name,
+              role: publicProfile.role,
+              headline: profile.headline || '',
+              avatar: profile.avatar || { url: '' },
+            }}
+            type={connectModalType || 'peer'}
+          />
+
+          <Modal
+            open={blockModalOpen}
+            onClose={() => !actionBusy && setBlockModalOpen(false)}
+            title={`Block ${publicProfile.name}?`}
+            description="Blocking hides your profile from this user and cancels any pending requests or active connections."
+            footer={
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={actionBusy}
+                  onClick={() => setBlockModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  loading={actionBusy}
+                  onClick={async () => {
+                    await runAction(() => block(publicProfile.id));
+                    setBlockModalOpen(false);
+                  }}
+                >
+                  Block user
+                </Button>
+              </>
+            }
+          >
+            <p className="text-sm text-muted leading-relaxed">
+              You can unblock {publicProfile.name} anytime from Network &gt; Connections.
+            </p>
+          </Modal>
+        </>
+      )}
 
       {publicProfile.role === 'mentor' && profile.mentor && (
         <Card>

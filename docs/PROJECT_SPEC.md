@@ -11,7 +11,8 @@
 - **Module 3 (Profiles, roles, avatar, public profile, and skills catalog):** Done
 - **Module 4 (AI skill assessments and profile verification):** Done
 - **Module 5 (AI learning roadmaps and progress tracking):** Done
-- **Modules 6–15:** Pending
+- **Module 6 (AI matching, connection/mentorship requests, and blocking):** Done
+- **Modules 7–15:** Pending
 
 ---
 
@@ -131,6 +132,36 @@
 
 ---
 
+## Deterministic Matching, AI Insights, Connections & Blocking (Module 6)
+
+- **No New Environment Variables:** Reuses Module 4 `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS` via `geminiClient.generateJson`.
+- **Data Models:**
+  - `Connection` (`server/src/models/Connection.js`): `requester`, `recipient`, `type` (`peer | mentorship`), `status` (`pending | accepted | declined | cancelled`), `message` (max 300), `respondedAt`, `declinedAt`, timestamps; partial unique index `{ requester: 1, recipient: 1, type: 1 }` where `status in ['pending', 'accepted']`; `{ recipient: 1, status: 1, createdAt: -1 }`; `{ requester: 1, status: 1, createdAt: -1 }`.
+  - `Dismissal` (`server/src/models/Dismissal.js`): `user`, `dismissedUser`, `createdAt`; unique `{ user: 1, dismissedUser: 1 }`.
+  - `Block` (`server/src/models/Block.js`): `blocker`, `blocked`, `createdAt`; unique `{ blocker: 1, blocked: 1 }`; index `{ blocked: 1 }`.
+  - `MatchInsight` (`server/src/models/MatchInsight.js`): `pairKey` (sorted IDs joined by `:`), `type` (`peer | mentor`), `direction`, `text` (max 200), `inputHash` (SHA-256 of normalized non-PII payload), `model`, `expiresAt` (7-day TTL index `{ expireAfterSeconds: 0 }`); unique `{ pairKey: 1, type: 1, direction: 1 }`.
+- **Pure Deterministic Scoring Engine (`server/src/services/matching/score.js`):**
+  - Peer weights (100): `sharedSkills` (25), `complementaryFit` (25, verified skills 1.5x), `sharedInterests` (20), `availabilityOverlap` (20, capped at 5 overlapping slots, scaled by timezone), `goalAlignment` (10).
+  - Mentor weights (100): `expertiseMatch` (45, verified skills 1.5x), `mentorExperience` (10, capped at 10 years), `interests` (15), `availabilityOverlap` (20, capped at 5 slots, scaled by timezone), `goalAlignment` (10).
+  - Whole-word/phrase boundary matching (`goalMatchesSkill`) prevents substring false positives (e.g. `Java` never matches `JavaScript`, while `C++` and `.NET` match accurately).
+  - Fixed-reference UTC offset comparison (`computeTimezoneAdjustment`): `<= 4h` diff or missing/invalid timezone applies `scale = 1`; `> 4h` scales linearly down to `0.25` floor at `>= 12h`.
+  - Minimum candidate score threshold: `15`. Pool cap: `500` active, verified, discoverable users sorted by `lastLoginAt: -1, updatedAt: -1`.
+- **Candidate Exclusions & Strict Discover Projection (`server/src/services/matchingService.js`):**
+  - Excludes self, `admin`, `isActive: false`, `emailVerified: false`, `profile.isDiscoverable === false`, blocks in either direction, dismissals, existing `pending` or `accepted` connections in either direction (of either type), and mentors with `acceptingMentees !== true` in `mentor` mode.
+  - Projects strictly `{ id, name, role, avatar: { url }, headline, skills, interests, score, breakdown, sharedSkills, canHelpMe, iCanHelp, sharedInterests, overlappingSlots, timezoneOffsetDiffHours, insight, insightSource }` (plus safe `mentor` block when `role === 'mentor'`). Never exposes `email`, `bio`, `location`, `links`, `isDiscoverable`, `avatar.publicId`, or auth fields.
+- **Batched Privacy-Preserving AI Insights (`server/src/services/matching/insights.js`):**
+  - Only the top `8` candidates per page use `MatchInsight` cache / batched Gemini generation (`?insights=false` skips AI; candidates outside top 8 or AI errors fall back cleanly to deterministic `template` insights without failing discovery).
+  - Prompt wraps strictly non-PII summaries (skills, interests, learning goals, match highlights, and mentor expertise/years) inside `<match_data>...</match_data>` keyed only by `"viewer"` and `"candidate-1..n"`—zero names, emails, user IDs, bios, locations, links, or avatars.
+- **Connections, Cooldowns, Caps & Blocking (`server/src/services/connectionService.js`, `server/src/services/blockService.js`):**
+  - Blocks self-requests (`422`), admin targets (`403`), inactive/unverified (`404`), blocked pairs (`403`), non-accepting mentors (`422 MENTOR_NOT_ACCEPTING`), reverse pending requests (`409 INCOMING_REQUEST_EXISTS` with `connectionId`), duplicates (`409`), 7-day post-decline cooldown (`429 REQUEST_COOLDOWN` with `retryAt`), max `20` outgoing pending (`429 OUTGOING_LIMIT_REACHED`), max `15`/day (`429 DAILY_REQUEST_LIMIT`), max `25` incoming mentorship pending (`429 MENTOR_REQUEST_CAPACITY`), and `30`/hr route rate limit.
+  - Blocking cancels pending requests and deletes accepted connections between the pair, hides `GET /api/users/:id` (`404`) from blocked viewers, and `GET /api/blocks` exposes only `{ id, name, avatar: { url }, blockedAt }`.
+- **Endpoints (all protected + email-verified):**
+  - `GET /api/matches/discover`, `POST /api/matches/:userId/dismiss`, `DELETE /api/matches/dismissed`.
+  - `POST /api/connections`, `GET /api/connections`, `GET /api/connections/requests/incoming`, `GET /api/connections/requests/outgoing`, `GET /api/connections/counts`, `GET /api/connections/status/:userId`, `PUT /api/connections/:id/accept`, `PUT /api/connections/:id/decline`, `PUT /api/connections/:id/cancel`, `DELETE /api/connections/:id`.
+  - `GET /api/blocks`, `POST /api/blocks/:userId`, `DELETE /api/blocks/:userId`.
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -170,7 +201,7 @@
 3. **Module 3:** Profiles, roles, and avatar _(Done)_
 4. **Module 4:** Skill assessments + verified skills _(Done)_
 5. **Module 5:** AI roadmaps _(Done)_
-6. **Module 6:** AI matching + connection/mentorship requests
+6. **Module 6:** AI matching + connection/mentorship requests _(Done)_
 7. **Module 7:** Real-time chat (DM + study rooms)
 8. **Module 8:** Notifications (in-app + email)
 9. **Module 9:** Projects + Kanban

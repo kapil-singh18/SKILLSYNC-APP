@@ -20,6 +20,7 @@ export function createApp({
   assessmentStartRateLimitMax,
   roadmapHourlyRateLimitMax,
   roadmapDailyRateLimitMax,
+  connectionCreateRateLimitMax,
 } = {}) {
   const app = express();
 
@@ -55,6 +56,7 @@ export function createApp({
       assessmentStartRateLimitMax,
       roadmapHourlyRateLimitMax,
       roadmapDailyRateLimitMax,
+      connectionCreateRateLimitMax,
     }),
   );
 

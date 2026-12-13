@@ -1,11 +1,16 @@
-import { useEffect } from 'react';
-import { ArrowRight, Compass } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, Compass, UserPlus, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { discoverMatchesApi } from '../api/matches';
 import { CompletenessCard } from '../components/profile';
 import {
+  Avatar,
+  Badge,
   Button,
   Card,
   CardContent,
+  CardHeader,
+  CardTitle,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -14,6 +19,7 @@ import {
   SkeletonText,
 } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
+import { useConnectionStore } from '../store/connectionStore';
 import { useProfileStore } from '../store/profileStore';
 import { useRoadmapStore } from '../store/roadmapStore';
 
@@ -27,14 +33,44 @@ export default function DashboardPage() {
   const continueLearning = useRoadmapStore((s) => s.continueLearning);
   const fetchContinueLearning = useRoadmapStore((s) => s.fetchContinueLearning);
 
+  const counts = useConnectionStore((s) => s.counts);
+  const fetchCounts = useConnectionStore((s) => s.fetchCounts);
+
+  const [topPeers, setTopPeers] = useState([]);
+  const [peersNeedsProfile, setPeersNeedsProfile] = useState(false);
+  const [peersLoading, setPeersLoading] = useState(true);
+
   useEffect(() => {
     fetchProfile().catch(() => {});
     fetchContinueLearning().catch(() => {});
-  }, [fetchProfile, fetchContinueLearning]);
+    fetchCounts().catch(() => {});
+
+    let cancelled = false;
+    discoverMatchesApi({ type: 'peer', limit: 3, insights: false })
+      .then((res) => {
+        if (cancelled) return;
+        setPeersNeedsProfile(Boolean(res.needsProfile));
+        setTopPeers(Array.isArray(res.items) ? res.items.slice(0, 3) : []);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTopPeers([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPeersLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchProfile, fetchContinueLearning, fetchCounts]);
 
   const greeting = user?.name
     ? `Welcome, ${user.name}`
     : 'Your SkillSync workspace';
+
+  const incomingPending = counts?.incomingPending ?? 0;
 
   return (
     <div className="mx-auto max-w-5xl flex flex-col gap-8">
@@ -59,6 +95,33 @@ export default function DashboardPage() {
         />
       ) : (
         <CompletenessCard completeness={completeness} />
+      )}
+
+      {incomingPending > 0 && (
+        <Card variant="raised">
+          <CardContent className="py-4 px-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-full bg-accent-subtle text-accent-text flex items-center justify-center shrink-0">
+                <UserPlus className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">
+                  <span className="font-mono tabular-nums">{incomingPending}</span>{' '}
+                  pending connection request{incomingPending === 1 ? '' : 's'}
+                </p>
+                <p className="text-xs text-muted">
+                  Review incoming peer and mentorship invitations in your Network inbox.
+                </p>
+              </div>
+            </div>
+            <Link to="/network?tab=requests" className="shrink-0">
+              <Button type="button" variant="primary" size="sm">
+                <span>Review requests</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
       )}
 
       {continueLearning ? (
@@ -126,6 +189,100 @@ export default function DashboardPage() {
           }
         />
       )}
+
+      {peersLoading ? (
+        <Card>
+          <CardContent className="py-6 flex flex-col gap-4">
+            <Skeleton className="h-5 w-40" />
+            <SkeletonText lines={3} />
+          </CardContent>
+        </Card>
+      ) : peersNeedsProfile ? (
+        <Card>
+          <CardContent className="py-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <Users className="h-5 w-5 text-accent-text shrink-0" aria-hidden="true" />
+              <div>
+                <h2 className="font-display text-base font-semibold text-foreground">
+                  Matches for you
+                </h2>
+                <p className="text-sm text-muted">
+                  Add skills and interests to your profile to unlock peer and mentor recommendations.
+                </p>
+              </div>
+            </div>
+            <Link to="/profile?tab=skills" className="shrink-0">
+              <Button type="button" variant="secondary" size="sm">
+                Update profile
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      ) : topPeers.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <CardTitle>Matches for you</CardTitle>
+              <Link
+                to="/network"
+                className="text-sm font-medium text-accent-text hover:underline inline-flex items-center gap-1"
+              >
+                <span>Browse network</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent className="pb-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {topPeers.map((peer) => (
+                <div
+                  key={peer.id}
+                  className="rounded-md border border-border bg-surface-raised p-4 flex flex-col justify-between gap-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Avatar
+                        src={peer.avatar?.url || ''}
+                        name={peer.name}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <Link
+                          to={`/u/${peer.id}`}
+                          className="text-sm font-semibold text-foreground hover:text-accent-text truncate block"
+                        >
+                          {peer.name}
+                        </Link>
+                        {peer.headline && (
+                          <p className="text-xs text-muted truncate">
+                            {peer.headline}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <Badge variant="accent" className="font-mono tabular-nums">
+                      {peer.score}%
+                    </Badge>
+                  </div>
+
+                  {peer.insight && (
+                    <p className="text-xs text-muted line-clamp-2">
+                      {peer.insight}
+                    </p>
+                  )}
+
+                  <Link
+                    to={`/u/${peer.id}`}
+                    className="text-xs font-medium text-accent-text hover:underline self-start"
+                  >
+                    View profile
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   );
 }

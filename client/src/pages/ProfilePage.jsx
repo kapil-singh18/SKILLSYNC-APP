@@ -1107,6 +1107,25 @@ export default function ProfilePage() {
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader>
+              <CardTitle>Matching visibility</CardTitle>
+              <CardDescription>
+                Control whether your profile is discoverable in peer and mentor recommendations.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pb-6">
+              <Switch
+                checked={draft.isDiscoverable}
+                onCheckedChange={(checked) =>
+                  setDraft((prev) => ({ ...prev, isDiscoverable: checked }))
+                }
+                label="Appear in matching"
+                description="Allow verified members to discover your profile in peer and mentor matching."
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <div className="flex items-center gap-2">
                 <Shield className="h-4 w-4 text-accent-text" aria-hidden="true" />
                 <CardTitle>Change password</CardTitle>

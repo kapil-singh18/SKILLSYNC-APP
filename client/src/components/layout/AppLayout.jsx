@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   ChevronDown,
   LogOut,
@@ -10,6 +11,8 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { getEnabledAppNavRoutes } from '../../lib/routes';
 import { useAssessmentStore } from '../../store/assessmentStore';
 import { useAuthStore } from '../../store/authStore';
+import { useConnectionStore } from '../../store/connectionStore';
+import { useMatchStore } from '../../store/matchStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useRoadmapStore } from '../../store/roadmapStore';
 import { useUiStore } from '../../store/uiStore';
@@ -17,13 +20,15 @@ import { Avatar, Badge, Drawer, Dropdown, IconButton, Tooltip } from '../ui';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 
-function SidebarNavList({ collapsed = false, onNavigate }) {
+function SidebarNavList({ collapsed = false, onNavigate, incomingPending = 0 }) {
   const navRoutes = getEnabledAppNavRoutes();
 
   return (
     <nav aria-label="Workspace navigation" className="flex flex-col gap-1 p-3">
       {navRoutes.map((route) => {
         const Icon = route.nav.icon;
+        const showNetworkBadge =
+          route.path === '/network' && incomingPending > 0;
         const link = (
           <NavLink
             key={route.path}
@@ -31,7 +36,7 @@ function SidebarNavList({ collapsed = false, onNavigate }) {
             onClick={onNavigate}
             className={({ isActive }) =>
               `flex items-center gap-3 min-h-[44px] rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
-                collapsed ? 'justify-center px-0' : ''
+                collapsed ? 'justify-center px-0 relative' : ''
               } ${
                 isActive
                   ? 'bg-accent-subtle text-accent-text'
@@ -40,13 +45,37 @@ function SidebarNavList({ collapsed = false, onNavigate }) {
             }
           >
             {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
-            {!collapsed && <span className="truncate">{route.nav.label}</span>}
+            {!collapsed && (
+              <span className="truncate flex-1">{route.nav.label}</span>
+            )}
+            {!collapsed && showNetworkBadge && (
+              <Badge
+                variant="accent"
+                className="font-mono tabular-nums"
+                aria-label={`${incomingPending} incoming requests`}
+              >
+                {incomingPending}
+              </Badge>
+            )}
+            {collapsed && showNetworkBadge && (
+              <span className="sr-only">
+                ({incomingPending} incoming requests)
+              </span>
+            )}
           </NavLink>
         );
 
         if (collapsed) {
           return (
-            <Tooltip key={route.path} content={route.nav.label} side="right">
+            <Tooltip
+              key={route.path}
+              content={
+                showNetworkBadge
+                  ? `${route.nav.label} (${incomingPending})`
+                  : route.nav.label
+              }
+              side="right"
+            >
               {link}
             </Tooltip>
           );
@@ -69,12 +98,30 @@ export function AppLayout({ children }) {
   const resetProfileState = useProfileStore((s) => s.resetProfileState);
   const resetAssessmentState = useAssessmentStore((s) => s.resetAssessmentState);
   const resetRoadmapState = useRoadmapStore((s) => s.resetRoadmapState);
+  const resetMatchState = useMatchStore((s) => s.resetMatchState);
+  const resetConnectionState = useConnectionStore((s) => s.resetConnectionState);
+  const fetchCounts = useConnectionStore((s) => s.fetchCounts);
+  const incomingPending = useConnectionStore(
+    (s) => s.counts?.incomingPending ?? 0,
+  );
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    fetchCounts().catch(() => {});
+    const handleFocus = () => {
+      fetchCounts().catch(() => {});
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [user?.id, fetchCounts]);
 
   const handleLogout = () => {
     resetProfileState();
     resetAssessmentState();
     resetRoadmapState();
+    resetMatchState();
+    resetConnectionState();
     logout();
     navigate('/', { replace: true });
   };
@@ -103,7 +150,10 @@ export function AppLayout({ children }) {
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <SidebarNavList collapsed={sidebarCollapsed} />
+          <SidebarNavList
+            collapsed={sidebarCollapsed}
+            incomingPending={incomingPending}
+          />
         </div>
       </aside>
 
@@ -116,6 +166,7 @@ export function AppLayout({ children }) {
       >
         <SidebarNavList
           collapsed={false}
+          incomingPending={incomingPending}
           onNavigate={() => setMobileSidebarOpen(false)}
         />
       </Drawer>

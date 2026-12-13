@@ -1,3 +1,4 @@
+import Block from '../models/Block.js';
 import Skill from '../models/Skill.js';
 import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
@@ -562,6 +563,16 @@ export async function getPublicProfileById(targetUserId, viewerUserId) {
 
   if (!isDiscoverable && !isOwner) {
     throw new AppError('User profile not found', 404, 'USER_NOT_FOUND');
+  }
+
+  if (!isOwner && viewerUserId) {
+    const blockedViewer = await Block.exists({
+      blocker: targetUser._id,
+      blocked: viewerUserId,
+    });
+    if (blockedViewer) {
+      throw new AppError('User profile not found', 404, 'USER_NOT_FOUND');
+    }
   }
 
   return targetUser.toPublicJSON();

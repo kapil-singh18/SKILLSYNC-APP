@@ -3,6 +3,7 @@ import createAssessmentRoutes from './assessmentRoutes.js';
 import createAuthRoutes from './authRoutes.js';
 import healthRoutes from './healthRoutes.js';
 import createProfileRoutes from './profileRoutes.js';
+import createRoadmapRoutes from './roadmapRoutes.js';
 import createSkillRoutes from './skillRoutes.js';
 import createUserRoutes from './userRoutes.js';
 
@@ -13,6 +14,8 @@ export function createApiRouter({
   authRateLimitMax,
   avatarRateLimitMax,
   assessmentStartRateLimitMax,
+  roadmapHourlyRateLimitMax,
+  roadmapDailyRateLimitMax,
 } = {}) {
   const router = Router();
 
@@ -27,6 +30,14 @@ export function createApiRouter({
   router.use(
     '/assessments',
     createAssessmentRoutes({ geminiClient, assessmentStartRateLimitMax }),
+  );
+  router.use(
+    '/roadmaps',
+    createRoadmapRoutes({
+      geminiClient,
+      roadmapHourlyRateLimitMax,
+      roadmapDailyRateLimitMax,
+    }),
   );
 
   return router;

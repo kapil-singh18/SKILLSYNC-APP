@@ -18,6 +18,8 @@ export function createApp({
   authRateLimitMax,
   avatarRateLimitMax,
   assessmentStartRateLimitMax,
+  roadmapHourlyRateLimitMax,
+  roadmapDailyRateLimitMax,
 } = {}) {
   const app = express();
 
@@ -51,6 +53,8 @@ export function createApp({
       authRateLimitMax,
       avatarRateLimitMax,
       assessmentStartRateLimitMax,
+      roadmapHourlyRateLimitMax,
+      roadmapDailyRateLimitMax,
     }),
   );
 

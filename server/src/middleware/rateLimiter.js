@@ -110,6 +110,65 @@ export function createAssessmentLimiter(maxRequests = 120) {
   });
 }
 
+export function createRoadmapHourlyLimiter(maxRequests = 5) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message:
+            'Hourly roadmap generation limit reached (5 per hour). Please try again later.',
+        },
+      });
+    },
+  });
+}
+
+export function createRoadmapDailyLimiter(maxRequests = 10) {
+  return rateLimit({
+    windowMs: 24 * 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message:
+            'Daily roadmap generation limit reached (10 per day). Please try again tomorrow.',
+        },
+      });
+    },
+  });
+}
+
+export function createRoadmapReadLimiter(maxRequests = 120) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many roadmap requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;
 
 

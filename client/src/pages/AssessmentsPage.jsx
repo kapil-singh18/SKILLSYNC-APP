@@ -107,8 +107,11 @@ export default function AssessmentsPage() {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [modalSkill, setModalSkill] = useState(null);
-  const [selectedLevel, setSelectedLevel] = useState('beginner');
+  const [selectedLevelChoice, setSelectedLevelChoice] = useState(null);
+  const [dismissedSkillParam, setDismissedSkillParam] = useState(null);
   const [startError, setStartError] = useState(null);
+
+  const skillParam = searchParams.get('skill');
 
   useEffect(() => {
     fetchSkills().catch(() => {});
@@ -130,27 +133,50 @@ export default function AssessmentsPage() {
     }
   };
 
+  const preselectedSkill =
+    !modalSkill &&
+    activeTab === 'skills' &&
+    skillParam &&
+    dismissedSkillParam !== skillParam &&
+    skillsStatus === 'ready' &&
+    !activeAttemptSummary &&
+    dailyAttemptsUsed < dailyLimit
+      ? skills.find((s) => s.key === skillParam) || null
+      : null;
+
+  const activeModalSkill = modalSkill || preselectedSkill;
+  const selectedLevel =
+    selectedLevelChoice || pickInitialLevel(activeModalSkill, nowMs);
+
   const openStartModal = (skill) => {
     setModalSkill(skill);
-    setSelectedLevel(pickInitialLevel(skill, nowMs));
+    setSelectedLevelChoice(pickInitialLevel(skill, nowMs));
     setStartError(null);
   };
 
   const closeStartModal = () => {
     if (starting) return;
     setModalSkill(null);
+    setSelectedLevelChoice(null);
     setStartError(null);
+    if (skillParam) {
+      setDismissedSkillParam(skillParam);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('skill');
+      setSearchParams(nextParams, { replace: true });
+    }
   };
 
   const handleStartConfirm = async () => {
-    if (!modalSkill || starting) return;
+    if (!activeModalSkill || starting) return;
     setStartError(null);
     try {
       const attempt = await start({
-        skillKey: modalSkill.key,
+        skillKey: activeModalSkill.key,
         level: selectedLevel,
       });
       setModalSkill(null);
+      setSelectedLevelChoice(null);
       navigate(`/assessments/attempt/${attempt.attemptId}`);
     } catch (err) {
       setStartError({
@@ -274,7 +300,9 @@ export default function AssessmentsPage() {
               return (
                 <div
                   key={skill.key}
-                  className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    skillParam && skill.key === skillParam ? 'bg-accent-subtle/40' : ''
+                  }`}
                 >
                   <div className="flex flex-col gap-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -416,9 +444,9 @@ export default function AssessmentsPage() {
   })();
 
   const selectedLevelBlocked =
-    !modalSkill ||
-    isLevelVerifiedCovered(modalSkill, selectedLevel) ||
-    Boolean(getLevelCooldown(modalSkill, selectedLevel, nowMs));
+    !activeModalSkill ||
+    isLevelVerifiedCovered(activeModalSkill, selectedLevel) ||
+    Boolean(getLevelCooldown(activeModalSkill, selectedLevel, nowMs));
 
   const isRetryableAiError =
     startError &&
@@ -450,9 +478,9 @@ export default function AssessmentsPage() {
       />
 
       <Modal
-        open={Boolean(modalSkill)}
+        open={Boolean(activeModalSkill)}
         onClose={closeStartModal}
-        title={modalSkill ? `Assess ${modalSkill.name}` : 'Start assessment'}
+        title={activeModalSkill ? `Assess ${activeModalSkill.name}` : 'Start assessment'}
         description="Select a proficiency level for this assessment."
         footer={
           <>
@@ -476,7 +504,7 @@ export default function AssessmentsPage() {
           </>
         }
       >
-        {modalSkill && (
+        {activeModalSkill && (
           <div className="flex flex-col gap-5">
             {startError && (
               <div
@@ -506,14 +534,14 @@ export default function AssessmentsPage() {
 
             <div className="flex flex-col gap-2" role="radiogroup" aria-label="Assessment level">
               {LEVELS.map((lvl) => {
-                const verifiedCovered = isLevelVerifiedCovered(modalSkill, lvl);
-                const cooldownIso = getLevelCooldown(modalSkill, lvl, nowMs);
+                const verifiedCovered = isLevelVerifiedCovered(activeModalSkill, lvl);
+                const cooldownIso = getLevelCooldown(activeModalSkill, lvl, nowMs);
                 const disabled = verifiedCovered || Boolean(cooldownIso) || starting;
                 const isSelected = selectedLevel === lvl;
 
                 let hint = 'Eligible';
                 if (verifiedCovered) {
-                  hint = `Already verified at ${modalSkill.level} level`;
+                  hint = `Already verified at ${activeModalSkill.level} level`;
                 } else if (cooldownIso) {
                   hint = `Cooldown active · retry in ${formatCountdown(cooldownIso, nowMs)}`;
                 }
@@ -526,7 +554,7 @@ export default function AssessmentsPage() {
                     aria-checked={isSelected}
                     disabled={disabled}
                     onClick={() => {
-                      setSelectedLevel(lvl);
+                      setSelectedLevelChoice(lvl);
                       setStartError(null);
                     }}
                     className={`w-full text-left rounded-md border px-4 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${

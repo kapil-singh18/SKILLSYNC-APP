@@ -10,7 +10,8 @@
 - **Module 2 (Auth + transactional email):** Done
 - **Module 3 (Profiles, roles, avatar, public profile, and skills catalog):** Done
 - **Module 4 (AI skill assessments and profile verification):** Done
-- **Modules 5–15:** Pending
+- **Module 5 (AI learning roadmaps and progress tracking):** Done
+- **Modules 6–15:** Pending
 
 ---
 
@@ -108,6 +109,28 @@
 
 ---
 
+## AI Learning Roadmaps & Progress Tracking (Module 5)
+
+- **Data Model (`server/src/models/Roadmap.js`):**
+  - Top-level fields: `user` (ref `User`), `title` (max 120), `goal` (max 120), `summary` (max 500), `startingLevel` (`beginner | intermediate | advanced`), `weeklyHours` (1–40), `durationWeeks` (server-computed real schedule duration), `status` (`active | completed | archived`), `model`, `startedAt`, `targetDate` (server-computed), `completedAt`, timestamps, compound index `{ user: 1, status: 1, updatedAt: -1 }`.
+  - Embedded `phases`: 3–6 phases, each containing 2–8 `steps` (8–30 total steps across a roadmap). Step fields: `title` (max 120), `description` (max 400), `type` (`learn | practice | project | review`), `estimatedHours` (0.5–40), `skillKeys` (max 4 normalized lowercase keys), `searchQuery` (max 100), `plannedWeek` (server-computed), `completed`, `completedAt`.
+  - Server-maintained `progress`: `{ completedSteps, totalSteps, totalHours, completedHours, percent }`.
+- **No AI-Invented URLs Decision:** Gemini returns a concise generic `searchQuery` per step (with any URLs stripped server-side), never hyperlinks or specific third-party course/book titles. The client builds safe YouTube search links (`target="_blank" rel="noopener noreferrer"`).
+- **Generation, Prompt Hygiene & Deterministic Scheduling (`server/src/services/roadmapService.js`):**
+  - Reuses the Module 4 `geminiClient` (`generateJson`) with **no new environment variables**.
+  - Prompt hygiene: sends only `goal`, `startingLevel`, `weeklyHours`, `durationWeeks`, and sanitized skill `{ name, level }` pairs wrapped in `<learning_goal>` and `<existing_skills>` delimiters treated strictly as untrusted data; never sends `email`, `name`, `bio`, or personal info.
+  - Non-learning/harmful goals (`isLearningGoal: false`) immediately return `422 GOAL_NOT_SUPPORTED` with no retry; structurally invalid AI responses trigger 1 automatic retry before returning `503 AI_UNAVAILABLE`.
+  - Deterministic scheduling: `plannedWeek = Math.max(1, Math.ceil(cumulativeHours / weeklyHours))`; `durationWeeks = maxPlannedWeek`; `targetDate = startedAt + durationWeeks * 7 days`.
+- **Limits, Concurrency & Progress Invariants (`server/src/config/roadmaps.js`):**
+  - Max 5 `active` roadmaps per user (`ROADMAP_MAX_ACTIVE = 5`; `archived` and `completed` roadmaps do not count toward the active limit). Active duplicate goals (case-insensitive) return `409 DUPLICATE_ROADMAP`.
+  - Per-user in-flight lock prevents double submission (`409 GENERATION_IN_PROGRESS`); `POST /api/roadmaps` rate-limited to 5/hour and 10/day per user.
+  - Toggling the final incomplete step transitions `status` to `completed` and sets `completedAt` (with `TODO(Module 8)` event marker); unchecking a step on a `completed` roadmap reverts `status` to `active` and clears `completedAt`; `archived` roadmaps block step updates (`409 ROADMAP_ARCHIVED`).
+- **Roadmap Endpoints (all protected + email-verified):**
+  - `GET /api/roadmaps/suggestions` (derived strictly from `user.profile`, zero AI calls), `GET /api/roadmaps`, `POST /api/roadmaps`, `GET /api/roadmaps/:id`, `PATCH /api/roadmaps/:id/steps/:stepId`, `PATCH /api/roadmaps/:id`, `DELETE /api/roadmaps/:id`.
+- **Cross-Module Assessment Link:** Unverified `skillKeys` on roadmap steps link directly to `/assessments?skill=<key>`, pre-selecting that skill on `AssessmentsPage.jsx`.
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -146,7 +169,7 @@
 2. **Module 2:** Auth + email _(Done)_
 3. **Module 3:** Profiles, roles, and avatar _(Done)_
 4. **Module 4:** Skill assessments + verified skills _(Done)_
-5. **Module 5:** AI roadmaps
+5. **Module 5:** AI roadmaps _(Done)_
 6. **Module 6:** AI matching + connection/mentorship requests
 7. **Module 7:** Real-time chat (DM + study rooms)
 8. **Module 8:** Notifications (in-app + email)

@@ -11,6 +11,7 @@ import { getEnabledAppNavRoutes } from '../../lib/routes';
 import { useAssessmentStore } from '../../store/assessmentStore';
 import { useAuthStore } from '../../store/authStore';
 import { useProfileStore } from '../../store/profileStore';
+import { useRoadmapStore } from '../../store/roadmapStore';
 import { useUiStore } from '../../store/uiStore';
 import { Avatar, Badge, Drawer, Dropdown, IconButton, Tooltip } from '../ui';
 import { Logo } from './Logo';
@@ -67,11 +68,13 @@ export function AppLayout({ children }) {
   const logout = useAuthStore((s) => s.logout);
   const resetProfileState = useProfileStore((s) => s.resetProfileState);
   const resetAssessmentState = useAssessmentStore((s) => s.resetAssessmentState);
+  const resetRoadmapState = useRoadmapStore((s) => s.resetRoadmapState);
   const navigate = useNavigate();
 
   const handleLogout = () => {
     resetProfileState();
     resetAssessmentState();
+    resetRoadmapState();
     logout();
     navigate('/', { replace: true });
   };

@@ -42,3 +42,6 @@ npm run lint
 - **Render free tier sleep & reconnection:** On Render's free tier, idle server instances spin down and drop active sockets when sleeping. The client automatically reconnects with exponential backoff, rejoins the active study room channel, and re-fetches recent messages and unread counts on reconnect without duplicating optimistic or persisted messages.
 - **Notification email sweeper:** The 60-second background sweeper for delayed notification emails (+2 minutes) and unread direct-message reminders (+10 minutes) runs in-process on a single API server instance (`server/src/services/notifications/sweeper.js`). It assumes a single active instance and only executes while the server is awake (pausing during Render free-tier sleep).
 
+## Deployment
+
+- **Render Health Check Path:** Set the Render **Health Check Path** to `/api/health`.

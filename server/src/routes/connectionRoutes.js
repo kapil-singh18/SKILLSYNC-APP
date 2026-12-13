@@ -15,6 +15,7 @@ import {
 import { protect, requireVerified } from '../middleware/auth.js';
 import {
   createConnectionCreateLimiter,
+  createCountPollLimiter,
   createNetworkReadLimiter,
 } from '../middleware/rateLimiter.js';
 import validate from '../middleware/validate.js';
@@ -28,12 +29,14 @@ import {
 
 export function createConnectionRoutes({
   connectionCreateRateLimitMax = CONNECTION_CREATE_RATE_LIMIT_HOUR,
+  countPollRateLimitMax = 120,
 } = {}) {
   const router = Router();
   const createLimiter = createConnectionCreateLimiter(
     connectionCreateRateLimitMax,
   );
   const readLimiter = createNetworkReadLimiter(120);
+  const countPollLimiter = createCountPollLimiter(countPollRateLimitMax);
 
   router.use(protect, requireVerified);
 
@@ -61,7 +64,7 @@ export function createConnectionRoutes({
     validate(listRequestsSchema),
     listOutgoing,
   );
-  router.get('/counts', readLimiter, getCounts);
+  router.get('/counts', countPollLimiter, getCounts);
   router.get(
     '/status/:userId',
     readLimiter,

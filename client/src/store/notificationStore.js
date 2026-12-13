@@ -10,6 +10,7 @@ import {
   updateNotificationPreferencesApi,
 } from '../api/notifications';
 import { getSocket } from '../lib/socket';
+import { useConnectionStore } from './connectionStore';
 
 function syncDocumentTitle(unreadCount) {
   if (typeof document === 'undefined') return;
@@ -44,6 +45,8 @@ function mergeUniqueById(existing = [], incoming = []) {
 
 let boundSocket = null;
 let socketHandlers = null;
+let inFlightUnreadCountPromise = null;
+let hasConnectedOnce = false;
 
 const INITIAL_STATE = {
   items: [],
@@ -55,6 +58,7 @@ const INITIAL_STATE = {
   nextCursor: null,
   hasMore: false,
   unreadCount: 0,
+  unreadCountLoaded: false,
   error: null,
   preferences: null,
   prefsStatus: 'idle', // idle | loading | ready | error
@@ -65,15 +69,26 @@ const INITIAL_STATE = {
 export const useNotificationStore = create((set, get) => ({
   ...INITIAL_STATE,
 
-  fetchUnreadCount: async () => {
-    try {
-      const unreadCount = await getUnreadCountApi();
-      set({ unreadCount });
-      syncDocumentTitle(unreadCount);
-      return unreadCount;
-    } catch {
+  fetchUnreadCount: async ({ force = false } = {}) => {
+    if (!force && get().unreadCountLoaded) {
       return get().unreadCount;
     }
+    if (inFlightUnreadCountPromise) {
+      return inFlightUnreadCountPromise;
+    }
+
+    inFlightUnreadCountPromise = getUnreadCountApi()
+      .then((unreadCount) => {
+        set({ unreadCount, unreadCountLoaded: true });
+        syncDocumentTitle(unreadCount);
+        return unreadCount;
+      })
+      .catch(() => get().unreadCount)
+      .finally(() => {
+        inFlightUnreadCountPromise = null;
+      });
+
+    return inFlightUnreadCountPromise;
   },
 
   fetchRecentNotifications: async () => {
@@ -284,16 +299,25 @@ export const useNotificationStore = create((set, get) => ({
             ? upsertNotificationList(state.items, notification)
             : state.items,
       }));
+      if (
+        notification.type === 'connection_request' ||
+        notification.type === 'connection_accepted'
+      ) {
+        useConnectionStore.getState().fetchCounts({ force: true }).catch(() => {});
+      }
     };
 
     const onCount = ({ unread } = {}) => {
       if (typeof unread !== 'number') return;
-      set({ unreadCount: unread });
+      set({ unreadCount: unread, unreadCountLoaded: true });
       syncDocumentTitle(unread);
     };
 
     const onConnect = () => {
-      get().fetchUnreadCount().catch(() => {});
+      const isReconnect = hasConnectedOnce;
+      hasConnectedOnce = true;
+      if (!isReconnect) return;
+      get().fetchUnreadCount({ force: true }).catch(() => {});
       if (get().recentStatus === 'ready') {
         get().fetchRecentNotifications().catch(() => {});
       }
@@ -315,10 +339,12 @@ export const useNotificationStore = create((set, get) => ({
     }
     boundSocket = null;
     socketHandlers = null;
+    hasConnectedOnce = false;
   },
 
   resetNotificationState: () => {
     get().teardownRealtime();
+    inFlightUnreadCountPromise = null;
     set({ ...INITIAL_STATE });
     syncDocumentTitle(0);
   },

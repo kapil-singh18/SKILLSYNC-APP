@@ -1,17 +1,38 @@
 import config from '../config/env.js';
-import logger from '../config/logger.js';
+import logger, { redactSecrets } from '../config/logger.js';
 import AppError from '../utils/AppError.js';
 import { sendError } from '../utils/response.js';
 import { formatZodIssues } from './validate.js';
 
 export default function errorHandler(err, req, res, _next) {
   const reqLogger = req.log || logger;
+  const userId = req.user?._id ? req.user._id.toString() : undefined;
+  const safeMessage = redactSecrets(
+    typeof err?.message === 'string' ? err.message : '',
+  );
 
   if (err instanceof AppError) {
     if (err.statusCode >= 500) {
-      reqLogger.error({ err, requestId: req.id }, err.message);
+      reqLogger.error(
+        {
+          err,
+          code: err.code,
+          statusCode: err.statusCode,
+          requestId: req.id,
+          ...(userId ? { userId } : {}),
+        },
+        safeMessage,
+      );
     } else {
-      reqLogger.warn({ code: err.code, statusCode: err.statusCode, requestId: req.id }, err.message);
+      reqLogger.warn(
+        {
+          code: err.code,
+          statusCode: err.statusCode,
+          requestId: req.id,
+          ...(userId ? { userId } : {}),
+        },
+        safeMessage,
+      );
     }
     return sendError(res, {
       statusCode: err.statusCode,
@@ -78,7 +99,15 @@ export default function errorHandler(err, req, res, _next) {
     });
   }
 
-  reqLogger.error({ err, requestId: req.id }, 'Unhandled server error');
+  reqLogger.error(
+    {
+      err,
+      ...(err?.code !== undefined ? { code: err.code } : {}),
+      requestId: req.id,
+      ...(userId ? { userId } : {}),
+    },
+    'Unhandled server error',
+  );
 
   return sendError(res, {
     statusCode: 500,

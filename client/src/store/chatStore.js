@@ -28,6 +28,7 @@ import {
   isSocketAuthErrorMessage,
 } from '../lib/socket';
 import { useAuthStore } from './authStore';
+import { useConnectionStore } from './connectionStore';
 import { useToastStore } from './toastStore';
 
 export function makeChatKey(type, id) {
@@ -103,6 +104,7 @@ function computeUnreadTotals(conversations, rooms) {
 let listenersAttached = false;
 let hasConnectedOnce = false;
 let typingPruneTimer = null;
+let inFlightUnreadSummaryPromise = null;
 
 const INITIAL_STATE = {
   conversations: [],
@@ -118,6 +120,7 @@ const INITIAL_STATE = {
   loadingOlderByChat: {},
   endedByDmUser: {},
   unreadSummary: { dm: 0, rooms: 0, total: 0 },
+  unreadSummaryLoaded: false,
   presenceByUser: {},
   typingByChat: {},
   connectionState: 'offline',
@@ -128,14 +131,25 @@ export const useChatStore = create((set, get) => ({
 
   setConnectionState: (connectionState) => set({ connectionState }),
 
-  loadUnreadSummary: async () => {
-    try {
-      const data = await getUnreadSummaryApi();
-      set({ unreadSummary: data });
-      return data;
-    } catch {
+  loadUnreadSummary: async ({ force = false } = {}) => {
+    if (!force && get().unreadSummaryLoaded) {
       return get().unreadSummary;
     }
+    if (inFlightUnreadSummaryPromise) {
+      return inFlightUnreadSummaryPromise;
+    }
+
+    inFlightUnreadSummaryPromise = getUnreadSummaryApi()
+      .then((data) => {
+        set({ unreadSummary: data, unreadSummaryLoaded: true });
+        return data;
+      })
+      .catch(() => get().unreadSummary)
+      .finally(() => {
+        inFlightUnreadSummaryPromise = null;
+      });
+
+    return inFlightUnreadSummaryPromise;
   },
 
   loadConversations: async () => {
@@ -842,8 +856,18 @@ export const useChatStore = create((set, get) => ({
             // active thread may have ended while disconnected
           }
         }
-        get().loadConversations().catch(() => {});
-        get().loadRooms().catch(() => {});
+        if (get().conversationsStatus === 'success') {
+          get().loadConversations().catch(() => {});
+        }
+        if (get().roomsStatus === 'success') {
+          get().loadRooms().catch(() => {});
+        }
+        if (
+          get().conversationsStatus !== 'success' ||
+          get().roomsStatus !== 'success'
+        ) {
+          get().loadUnreadSummary({ force: true }).catch(() => {});
+        }
       }
     });
 
@@ -887,13 +911,18 @@ export const useChatStore = create((set, get) => ({
         : senderId;
 
       if (!otherId) {
-        get().loadConversations().catch(() => {});
+        if (get().conversationsStatus === 'success') {
+          get().loadConversations().catch(() => {});
+        } else if (!isOwn) {
+          get().loadUnreadSummary({ force: true }).catch(() => {});
+        }
         return;
       }
 
       const chatKey = makeChatKey('dm', otherId);
       const isActive =
         get().activeChat?.type === 'dm' && get().activeChat.id === otherId;
+      let missingConv = false;
 
       set((state) => {
         const merged = mergeChronologicalMessages(state.messagesByChat[chatKey], [
@@ -903,6 +932,7 @@ export const useChatStore = create((set, get) => ({
         const convExists = state.conversations.some(
           (c) => c.otherUser?.id === otherId,
         );
+        missingConv = !convExists;
         const nextConversations = state.conversations.map((c) => {
           if (c.otherUser?.id !== otherId) return c;
           return {
@@ -931,10 +961,6 @@ export const useChatStore = create((set, get) => ({
           nextTyping[chatKey] = copy;
         }
 
-        if (!convExists) {
-          get().loadConversations().catch(() => {});
-        }
-
         return {
           messagesByChat: {
             ...state.messagesByChat,
@@ -945,6 +971,14 @@ export const useChatStore = create((set, get) => ({
           unreadSummary: computeUnreadTotals(nextConversations, state.rooms),
         };
       });
+
+      if (missingConv) {
+        if (get().conversationsStatus === 'success') {
+          get().loadConversations().catch(() => {});
+        } else if (!isOwn) {
+          get().loadUnreadSummary({ force: true }).catch(() => {});
+        }
+      }
 
       if (!isOwn && isActive && message.id) {
         get().markRead('dm', otherId, message.id).catch(() => {});
@@ -1031,6 +1065,15 @@ export const useChatStore = create((set, get) => ({
         };
       });
 
+      if (
+        payload.hasNewMessage &&
+        payload.senderId !== myId &&
+        !isActive &&
+        !get().rooms.some((r) => r.id === payload.roomId)
+      ) {
+        get().loadUnreadSummary({ force: true }).catch(() => {});
+      }
+
       if (isActive && !payload.hasNewMessage) {
         get().refreshRoomDetail(payload.roomId).catch(() => {});
       }
@@ -1042,6 +1085,7 @@ export const useChatStore = create((set, get) => ({
         get().activeChat?.type === 'room' && get().activeChat.id === roomId;
       const roomName =
         get().rooms.find((r) => r.id === roomId)?.name || 'Study room';
+      const hadRoomInState = get().rooms.some((r) => r.id === roomId);
 
       set((state) => {
         const nextRooms = state.rooms.filter((r) => r.id !== roomId);
@@ -1054,6 +1098,10 @@ export const useChatStore = create((set, get) => ({
           unreadSummary: computeUnreadTotals(state.conversations, nextRooms),
         };
       });
+
+      if (!hadRoomInState && get().roomsStatus !== 'success') {
+        get().loadUnreadSummary({ force: true }).catch(() => {});
+      }
 
       if (reason === 'archived') {
         useToastStore.getState().addToast({
@@ -1137,6 +1185,12 @@ export const useChatStore = create((set, get) => ({
             unreadSummary: computeUnreadTotals(nextConversations, nextRooms),
           };
         });
+        if (
+          (payload.scope === 'dm' && get().conversationsStatus !== 'success') ||
+          (payload.scope === 'room' && get().roomsStatus !== 'success')
+        ) {
+          get().loadUnreadSummary({ force: true }).catch(() => {});
+        }
         return;
       }
 
@@ -1207,6 +1261,7 @@ export const useChatStore = create((set, get) => ({
           unreadSummary: computeUnreadTotals(nextConversations, state.rooms),
         };
       });
+      useConnectionStore.getState().fetchCounts({ force: true }).catch(() => {});
     });
   },
 
@@ -1222,6 +1277,7 @@ export const useChatStore = create((set, get) => ({
 
   resetChatState: () => {
     get().teardownRealtime();
+    inFlightUnreadSummaryPromise = null;
     set({ ...INITIAL_STATE });
   },
 }));

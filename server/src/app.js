@@ -7,7 +7,7 @@ import hpp from 'hpp';
 import config from './config/env.js';
 import errorHandler from './middleware/errorHandler.js';
 import notFound from './middleware/notFound.js';
-import { generalLimiter } from './middleware/rateLimiter.js';
+import { createGeneralLimiter, generalLimiter } from './middleware/rateLimiter.js';
 import requestLogger from './middleware/requestLogger.js';
 import { createApiRouter } from './routes/index.js';
 
@@ -24,6 +24,9 @@ export function createApp({
   roomCodeJoinRateLimitMax,
   unsubscribeRateLimitMax,
   projectDailyRateLimitMax,
+  generalRateLimitMax,
+  countPollRateLimitMax,
+  requestLoggerMiddleware,
 } = {}) {
   const app = express();
 
@@ -45,11 +48,16 @@ export function createApp({
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(mongoSanitize());
   app.use(hpp());
-  app.use(requestLogger);
+  app.use(requestLoggerMiddleware || requestLogger);
+
+  const apiGeneralLimiter =
+    typeof generalRateLimitMax === 'number'
+      ? createGeneralLimiter(generalRateLimitMax)
+      : generalLimiter;
 
   app.use(
     '/api',
-    generalLimiter,
+    apiGeneralLimiter,
     createApiRouter({
       emailService,
       uploadService,
@@ -63,6 +71,7 @@ export function createApp({
       roomCodeJoinRateLimitMax,
       unsubscribeRateLimitMax,
       projectDailyRateLimitMax,
+      countPollRateLimitMax,
     }),
   );
 

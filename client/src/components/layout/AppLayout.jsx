@@ -25,6 +25,9 @@ import { Logo } from './Logo';
 import { NotificationBell } from './NotificationBell';
 import { ThemeToggle } from './ThemeToggle';
 
+const FOCUS_REFRESH_THROTTLE_MS = 30 * 1000;
+let lastFocusRefreshAt = 0;
+
 function SidebarNavList({
   collapsed = false,
   onNavigate,
@@ -146,12 +149,21 @@ export function AppLayout({ children }) {
   const isChatRoute = location.pathname.startsWith('/chat');
 
   useEffect(() => {
-    if (!user?.id) return undefined;
+    if (!user?.id) {
+      lastFocusRefreshAt = 0;
+      return undefined;
+    }
+
     fetchCounts().catch(() => {});
     loadUnreadSummary().catch(() => {});
     fetchNotificationUnreadCount().catch(() => {});
+    if (lastFocusRefreshAt === 0) {
+      lastFocusRefreshAt = Date.now();
+    }
+
     initRealtime({
       onAuthError: () => {
+        lastFocusRefreshAt = 0;
         resetProfileState();
         resetProjectState();
         resetAssessmentState();
@@ -172,9 +184,14 @@ export function AppLayout({ children }) {
     initNotificationRealtime();
 
     const handleFocus = () => {
-      fetchCounts().catch(() => {});
-      loadUnreadSummary().catch(() => {});
-      fetchNotificationUnreadCount().catch(() => {});
+      const now = Date.now();
+      if (now - lastFocusRefreshAt < FOCUS_REFRESH_THROTTLE_MS) {
+        return;
+      }
+      lastFocusRefreshAt = now;
+      fetchCounts({ force: true }).catch(() => {});
+      loadUnreadSummary({ force: true }).catch(() => {});
+      fetchNotificationUnreadCount({ force: true }).catch(() => {});
     };
     window.addEventListener('focus', handleFocus);
     return () => {
@@ -205,6 +222,7 @@ export function AppLayout({ children }) {
   ]);
 
   const handleLogout = () => {
+    lastFocusRefreshAt = 0;
     resetProfileState();
     resetProjectState();
     resetAssessmentState();

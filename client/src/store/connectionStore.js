@@ -19,6 +19,8 @@ import {
 import { useMatchStore } from './matchStore';
 import { useToastStore } from './toastStore';
 
+let inFlightCountsPromise = null;
+
 const initialState = {
   incoming: [],
   outgoing: [],
@@ -29,6 +31,7 @@ const initialState = {
     outgoingPending: 0,
     accepted: 0,
   },
+  countsLoaded: false,
   statusByUser: {},
   incomingStatus: 'idle',
   outgoingStatus: 'idle',
@@ -41,14 +44,25 @@ const initialState = {
 export const useConnectionStore = create((set, get) => ({
   ...initialState,
 
-  fetchCounts: async () => {
-    try {
-      const counts = await getConnectionCountsApi();
-      set({ counts });
-      return counts;
-    } catch {
+  fetchCounts: async ({ force = false } = {}) => {
+    if (!force && get().countsLoaded) {
       return get().counts;
     }
+    if (inFlightCountsPromise) {
+      return inFlightCountsPromise;
+    }
+
+    inFlightCountsPromise = getConnectionCountsApi()
+      .then((counts) => {
+        set({ counts, countsLoaded: true });
+        return counts;
+      })
+      .catch(() => get().counts)
+      .finally(() => {
+        inFlightCountsPromise = null;
+      });
+
+    return inFlightCountsPromise;
   },
 
   fetchAll: async () => {
@@ -67,7 +81,7 @@ export const useConnectionStore = create((set, get) => ({
           listOutgoingRequestsApi({ page: 1, limit: 50 }),
           listConnectionsApi({ status: 'accepted', page: 1, limit: 50 }),
           listBlockedUsersApi(),
-          getConnectionCountsApi(),
+          get().fetchCounts({ force: true }),
         ]);
 
       set({
@@ -76,6 +90,7 @@ export const useConnectionStore = create((set, get) => ({
         accepted: acceptedData.connections || [],
         blockedUsers: blocksData.blockedUsers || [],
         counts,
+        countsLoaded: true,
         incomingStatus: 'succeeded',
         outgoingStatus: 'succeeded',
         acceptedStatus: 'succeeded',
@@ -424,7 +439,7 @@ export const useConnectionStore = create((set, get) => ({
       useMatchStore.getState().removeCandidate(userId);
       const [blocksData, counts] = await Promise.all([
         listBlockedUsersApi().catch(() => null),
-        getConnectionCountsApi().catch(() => null),
+        get().fetchCounts({ force: true }).catch(() => null),
       ]);
       set(() => ({
         ...(blocksData ? { blockedUsers: blocksData.blockedUsers || [] } : {}),
@@ -481,5 +496,8 @@ export const useConnectionStore = create((set, get) => ({
     }
   },
 
-  resetConnectionState: () => set({ ...initialState }),
+  resetConnectionState: () => {
+    inFlightCountsPromise = null;
+    set({ ...initialState });
+  },
 }));

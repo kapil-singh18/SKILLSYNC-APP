@@ -1,20 +1,37 @@
 import rateLimit from 'express-rate-limit';
 
-export const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 300,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (_req, res) => {
-    res.status(429).json({
-      success: false,
-      error: {
-        code: 'RATE_LIMIT_EXCEEDED',
-        message: 'Too many requests, please try again later.',
-      },
-    });
-  },
-});
+const LIGHTWEIGHT_COUNT_PATHS = new Set([
+  '/notifications/unread-count',
+  '/connections/counts',
+  '/chat/unread-summary',
+]);
+
+export function isLightweightCountRequest(req) {
+  if (req.method !== 'GET') return false;
+  const cleanPath = (req.path || '').replace(/\/+$/, '');
+  return LIGHTWEIGHT_COUNT_PATHS.has(cleanPath);
+}
+
+export function createGeneralLimiter(maxRequests = 300) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: isLightweightCountRequest,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many requests, please try again later.',
+        },
+      });
+    },
+  });
+}
+
+export const generalLimiter = createGeneralLimiter(300);
 
 export function createAuthLimiter(maxRequests = 10) {
   return rateLimit({
@@ -315,6 +332,25 @@ export function createProjectDailyLimiter(maxRequests = 5) {
           code: 'RATE_LIMIT_EXCEEDED',
           message:
             'Daily project creation limit reached (5 per day). Please try again tomorrow.',
+        },
+      });
+    },
+  });
+}
+
+export function createCountPollLimiter(maxRequests = 120) {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many status refresh requests. Please slow down.',
         },
       });
     },

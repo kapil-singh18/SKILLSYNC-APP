@@ -26,6 +26,7 @@ export function createApiRouter({
   roomCodeJoinRateLimitMax,
   unsubscribeRateLimitMax,
   projectDailyRateLimitMax,
+  countPollRateLimitMax,
 } = {}) {
   const router = Router();
 
@@ -52,13 +53,22 @@ export function createApiRouter({
   router.use('/matches', createMatchingRoutes({ geminiClient }));
   router.use(
     '/connections',
-    createConnectionRoutes({ connectionCreateRateLimitMax }),
+    createConnectionRoutes({
+      connectionCreateRateLimitMax,
+      countPollRateLimitMax,
+    }),
   );
   router.use('/blocks', createBlockRoutes());
-  router.use('/chat', createChatRoutes({ roomCodeJoinRateLimitMax }));
+  router.use(
+    '/chat',
+    createChatRoutes({ roomCodeJoinRateLimitMax, countPollRateLimitMax }),
+  );
   router.use(
     '/notifications',
-    createNotificationRoutes({ unsubscribeRateLimitMax }),
+    createNotificationRoutes({
+      unsubscribeRateLimitMax,
+      countPollRateLimitMax,
+    }),
   );
   router.use(
     '/projects',

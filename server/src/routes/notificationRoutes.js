@@ -13,6 +13,7 @@ import {
 } from '../controllers/notificationController.js';
 import { protect, requireVerified } from '../middleware/auth.js';
 import {
+  createCountPollLimiter,
   createNotificationReadLimiter,
   createUnsubscribeLimiter,
 } from '../middleware/rateLimiter.js';
@@ -27,9 +28,11 @@ import {
 
 export function createNotificationRoutes({
   unsubscribeRateLimitMax = UNSUBSCRIBE_RATE_LIMIT_MAX,
+  countPollRateLimitMax = 120,
 } = {}) {
   const router = Router();
   const readLimiter = createNotificationReadLimiter(120);
+  const countPollLimiter = createCountPollLimiter(countPollRateLimitMax);
   const unsubscribeLimiter = createUnsubscribeLimiter(unsubscribeRateLimitMax);
 
   // Public one-click email unsubscribe endpoint (rate-limited, no auth required)
@@ -49,7 +52,7 @@ export function createNotificationRoutes({
     validate(listNotificationsSchema),
     getNotifications,
   );
-  router.get('/unread-count', readLimiter, getNotificationsUnreadCount);
+  router.get('/unread-count', countPollLimiter, getNotificationsUnreadCount);
   router.get('/preferences', readLimiter, getNotificationPreferences);
   router.put(
     '/preferences',

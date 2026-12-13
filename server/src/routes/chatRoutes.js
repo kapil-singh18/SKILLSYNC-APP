@@ -28,6 +28,7 @@ import {
 import { protect, requireVerified } from '../middleware/auth.js';
 import {
   createChatReadLimiter,
+  createCountPollLimiter,
   createRoomCodeJoinLimiter,
 } from '../middleware/rateLimiter.js';
 import validate from '../middleware/validate.js';
@@ -49,9 +50,11 @@ import {
 
 export function createChatRoutes({
   roomCodeJoinRateLimitMax = ROOM_JOIN_BY_CODE_LIMIT_HOUR,
+  countPollRateLimitMax = 120,
 } = {}) {
   const router = Router();
   const chatLimiter = createChatReadLimiter(CHAT_READ_RATE_LIMIT);
+  const countPollLimiter = createCountPollLimiter(countPollRateLimitMax);
   const codeJoinLimiter = createRoomCodeJoinLimiter(roomCodeJoinRateLimitMax);
 
   router.use(protect, requireVerified);
@@ -145,7 +148,7 @@ export function createChatRoutes({
     validate(markReadRequestSchema),
     postMarkRead,
   );
-  router.get('/unread-summary', chatLimiter, getChatUnreadSummary);
+  router.get('/unread-summary', countPollLimiter, getChatUnreadSummary);
   router.get(
     '/presence',
     chatLimiter,

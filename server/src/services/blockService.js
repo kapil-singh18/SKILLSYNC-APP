@@ -1,7 +1,14 @@
 import Block from '../models/Block.js';
 import Connection from '../models/Connection.js';
+import Room from '../models/Room.js';
 import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
+import {
+  emitConnectionEnded,
+  emitRoomRemoved,
+  emitToRoom,
+  emitToUser,
+} from './chat/realtime.js';
 
 export async function blockUser(blockerId, targetUserId) {
   if (blockerId.toString() === targetUserId.toString()) {
@@ -31,17 +38,59 @@ export async function blockUser(blockerId, targetUserId) {
     ],
   };
 
+  const affectedRooms = await Room.find({
+    owner: blockerId,
+    status: 'active',
+    'members.user': targetUserId,
+  }).lean();
+
   await Promise.all([
     Connection.updateMany(
       { ...betweenFilter, status: 'pending' },
       { $set: { status: 'cancelled', respondedAt: now } },
     ),
     Connection.deleteMany({ ...betweenFilter, status: 'accepted' }),
+    affectedRooms.length > 0
+      ? Room.updateMany(
+          {
+            _id: { $in: affectedRooms.map((r) => r._id) },
+          },
+          { $pull: { members: { user: targetUserId } } },
+        )
+      : Promise.resolve(),
   ]);
+
+  const targetIdStr = targetUserId.toString();
+  for (const room of affectedRooms) {
+    const roomIdStr = room._id.toString();
+    await emitRoomRemoved(roomIdStr, [targetIdStr], 'blocked');
+
+    const remainingMembers = (room.members || []).filter(
+      (m) => m.user.toString() !== targetIdStr,
+    );
+    const updatePayload = {
+      roomId: roomIdStr,
+      name: room.name,
+      topic: room.topic || '',
+      tags: Array.isArray(room.tags) ? [...room.tags] : [],
+      visibility: room.visibility,
+      owner: room.owner.toString(),
+      memberCount: remainingMembers.length,
+      maxMembers: room.maxMembers,
+      status: room.status,
+      lastMessageAt: room.lastMessageAt || null,
+    };
+    emitToRoom(roomIdStr, 'room:updated', updatePayload);
+    for (const m of remainingMembers) {
+      emitToUser(m.user.toString(), 'room:updated', updatePayload);
+    }
+  }
+
+  emitConnectionEnded(blockerId, targetUserId, 'blocked');
 
   return {
     blocked: true,
-    userId: targetUserId.toString(),
+    userId: targetIdStr,
   };
 }
 

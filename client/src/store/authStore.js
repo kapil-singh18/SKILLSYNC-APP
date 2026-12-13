@@ -12,6 +12,7 @@ import {
   verifyEmailApi,
 } from '../api/auth';
 import { registerAuthTokenGetter } from '../api/http';
+import { registerSocketTokenGetter } from '../lib/socket';
 
 export const useAuthStore = create(
   persist(
@@ -128,3 +129,4 @@ export const useAuthStore = create(
 );
 
 registerAuthTokenGetter(() => useAuthStore.getState().token);
+registerSocketTokenGetter(() => useAuthStore.getState().token);

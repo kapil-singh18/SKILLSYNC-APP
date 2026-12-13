@@ -207,4 +207,42 @@ export function createNetworkReadLimiter(maxRequests = 120) {
   });
 }
 
+export function createChatReadLimiter(maxRequests = 120) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many chat requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
+export function createRoomCodeJoinLimiter(maxRequests = 10) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many room invite code attempts. Please try again in an hour.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

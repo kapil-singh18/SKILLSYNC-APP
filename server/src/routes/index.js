@@ -2,6 +2,7 @@ import { Router } from 'express';
 import createAssessmentRoutes from './assessmentRoutes.js';
 import createAuthRoutes from './authRoutes.js';
 import createBlockRoutes from './blockRoutes.js';
+import createChatRoutes from './chatRoutes.js';
 import createConnectionRoutes from './connectionRoutes.js';
 import healthRoutes from './healthRoutes.js';
 import createMatchingRoutes from './matchingRoutes.js';
@@ -20,6 +21,7 @@ export function createApiRouter({
   roadmapHourlyRateLimitMax,
   roadmapDailyRateLimitMax,
   connectionCreateRateLimitMax,
+  roomCodeJoinRateLimitMax,
 } = {}) {
   const router = Router();
 
@@ -49,6 +51,7 @@ export function createApiRouter({
     createConnectionRoutes({ connectionCreateRateLimitMax }),
   );
   router.use('/blocks', createBlockRoutes());
+  router.use('/chat', createChatRoutes({ roomCodeJoinRateLimitMax }));
 
   return router;
 }

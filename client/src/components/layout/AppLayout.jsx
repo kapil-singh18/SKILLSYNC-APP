@@ -7,20 +7,27 @@ import {
   PanelLeftOpen,
   User,
 } from 'lucide-react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getEnabledAppNavRoutes } from '../../lib/routes';
 import { useAssessmentStore } from '../../store/assessmentStore';
 import { useAuthStore } from '../../store/authStore';
+import { useChatStore } from '../../store/chatStore';
 import { useConnectionStore } from '../../store/connectionStore';
 import { useMatchStore } from '../../store/matchStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useRoadmapStore } from '../../store/roadmapStore';
+import { useToastStore } from '../../store/toastStore';
 import { useUiStore } from '../../store/uiStore';
 import { Avatar, Badge, Drawer, Dropdown, IconButton, Tooltip } from '../ui';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 
-function SidebarNavList({ collapsed = false, onNavigate, incomingPending = 0 }) {
+function SidebarNavList({
+  collapsed = false,
+  onNavigate,
+  incomingPending = 0,
+  chatUnread = 0,
+}) {
   const navRoutes = getEnabledAppNavRoutes();
 
   return (
@@ -29,6 +36,16 @@ function SidebarNavList({ collapsed = false, onNavigate, incomingPending = 0 }) 
         const Icon = route.nav.icon;
         const showNetworkBadge =
           route.path === '/network' && incomingPending > 0;
+        const showChatBadge = route.path === '/chat' && chatUnread > 0;
+        const badgeCount = showNetworkBadge
+          ? incomingPending
+          : showChatBadge
+            ? chatUnread
+            : 0;
+        const badgeLabel = showNetworkBadge
+          ? `${incomingPending} incoming requests`
+          : `${chatUnread} unread messages`;
+
         const link = (
           <NavLink
             key={route.path}
@@ -48,19 +65,17 @@ function SidebarNavList({ collapsed = false, onNavigate, incomingPending = 0 }) 
             {!collapsed && (
               <span className="truncate flex-1">{route.nav.label}</span>
             )}
-            {!collapsed && showNetworkBadge && (
+            {!collapsed && badgeCount > 0 && (
               <Badge
                 variant="accent"
                 className="font-mono tabular-nums"
-                aria-label={`${incomingPending} incoming requests`}
+                aria-label={badgeLabel}
               >
-                {incomingPending}
+                {badgeCount}
               </Badge>
             )}
-            {collapsed && showNetworkBadge && (
-              <span className="sr-only">
-                ({incomingPending} incoming requests)
-              </span>
+            {collapsed && badgeCount > 0 && (
+              <span className="sr-only">({badgeLabel})</span>
             )}
           </NavLink>
         );
@@ -70,8 +85,8 @@ function SidebarNavList({ collapsed = false, onNavigate, incomingPending = 0 }) 
             <Tooltip
               key={route.path}
               content={
-                showNetworkBadge
-                  ? `${route.nav.label} (${incomingPending})`
+                badgeCount > 0
+                  ? `${route.nav.label} (${badgeCount})`
                   : route.nav.label
               }
               side="right"
@@ -100,21 +115,67 @@ export function AppLayout({ children }) {
   const resetRoadmapState = useRoadmapStore((s) => s.resetRoadmapState);
   const resetMatchState = useMatchStore((s) => s.resetMatchState);
   const resetConnectionState = useConnectionStore((s) => s.resetConnectionState);
+  const resetChatState = useChatStore((s) => s.resetChatState);
+  const initRealtime = useChatStore((s) => s.initRealtime);
+  const teardownRealtime = useChatStore((s) => s.teardownRealtime);
+  const loadUnreadSummary = useChatStore((s) => s.loadUnreadSummary);
+  const chatUnread = useChatStore((s) => s.unreadSummary?.total ?? 0);
   const fetchCounts = useConnectionStore((s) => s.fetchCounts);
   const incomingPending = useConnectionStore(
     (s) => s.counts?.incomingPending ?? 0,
   );
+  const addToast = useToastStore((s) => s.addToast);
   const navigate = useNavigate();
+  const location = useLocation();
+  const isChatRoute = location.pathname.startsWith('/chat');
 
   useEffect(() => {
     if (!user?.id) return undefined;
     fetchCounts().catch(() => {});
+    loadUnreadSummary().catch(() => {});
+    initRealtime({
+      onAuthError: () => {
+        resetProfileState();
+        resetAssessmentState();
+        resetRoadmapState();
+        resetMatchState();
+        resetConnectionState();
+        resetChatState();
+        logout();
+        addToast({
+          variant: 'warning',
+          title: 'Your session expired',
+          description: 'Please sign in again to continue.',
+        });
+        navigate('/login', { replace: true });
+      },
+    });
+
     const handleFocus = () => {
       fetchCounts().catch(() => {});
+      loadUnreadSummary().catch(() => {});
     };
     window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
-  }, [user?.id, fetchCounts]);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      teardownRealtime();
+    };
+  }, [
+    user?.id,
+    fetchCounts,
+    loadUnreadSummary,
+    initRealtime,
+    teardownRealtime,
+    resetProfileState,
+    resetAssessmentState,
+    resetRoadmapState,
+    resetMatchState,
+    resetConnectionState,
+    resetChatState,
+    logout,
+    addToast,
+    navigate,
+  ]);
 
   const handleLogout = () => {
     resetProfileState();
@@ -122,6 +183,7 @@ export function AppLayout({ children }) {
     resetRoadmapState();
     resetMatchState();
     resetConnectionState();
+    resetChatState();
     logout();
     navigate('/', { replace: true });
   };
@@ -153,6 +215,7 @@ export function AppLayout({ children }) {
           <SidebarNavList
             collapsed={sidebarCollapsed}
             incomingPending={incomingPending}
+            chatUnread={chatUnread}
           />
         </div>
       </aside>
@@ -167,6 +230,7 @@ export function AppLayout({ children }) {
         <SidebarNavList
           collapsed={false}
           incomingPending={incomingPending}
+          chatUnread={chatUnread}
           onNavigate={() => setMobileSidebarOpen(false)}
         />
       </Drawer>
@@ -241,7 +305,15 @@ export function AppLayout({ children }) {
           </div>
         </header>
 
-        <main className="flex-1 w-full p-4 sm:p-6 lg:p-8">{children}</main>
+        <main
+          className={
+            isChatRoute
+              ? 'flex-1 w-full min-h-0 overflow-hidden'
+              : 'flex-1 w-full p-4 sm:p-6 lg:p-8'
+          }
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

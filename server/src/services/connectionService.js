@@ -9,6 +9,7 @@ import Connection from '../models/Connection.js';
 import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import { sanitizeText } from '../utils/sanitize.js';
+import { emitConnectionEnded } from './chat/realtime.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const PUBLIC_SUMMARY_PROJECTION =
@@ -255,7 +256,6 @@ export async function listAcceptedConnections(
   userId,
   { status = 'accepted', type, page = 1, limit = 20 } = {},
 ) {
-  // TODO(Module 7): Direct chat rooms will require an accepted Connection between participants.
   const filter = {
     $or: [{ requester: userId }, { recipient: userId }],
     status,
@@ -572,6 +572,12 @@ export async function removeAcceptedConnection(userId, connectionId) {
       'CONNECTION_NOT_FOUND',
     );
   }
+
+  emitConnectionEnded(
+    deleted.requester,
+    deleted.recipient,
+    'connection_removed',
+  );
 
   return {
     removed: true,

@@ -14,6 +14,7 @@ import { ToastViewport } from './components/ui';
 import { routeRegistry } from './lib/routes';
 import NotFoundPage from './pages/NotFoundPage';
 import { useAuthStore } from './store/authStore';
+import { useChatStore } from './store/chatStore';
 import { useToastStore } from './store/toastStore';
 
 function withLayout(layout, element) {
@@ -51,6 +52,7 @@ function AuthSessionBridge() {
   useEffect(() => {
     registerUnauthorizedHandler(() => {
       const hadToken = Boolean(useAuthStore.getState().token);
+      useChatStore.getState().resetChatState();
       logout();
       if (hadToken) {
         addToast({

@@ -44,6 +44,8 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.18.7",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "vite": "^8.3.0",
     "zod": "^4.6.7",

@@ -4,6 +4,7 @@ import {
   Ban,
   Check,
   EyeOff,
+  MessageSquare,
   Search,
   ShieldOff,
   UserCheck,
@@ -589,12 +590,22 @@ function ConnectionsTab() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border-subtle">
-                  <Link to={`/u/${conn.user?.id}`} className="flex-1 min-w-[110px]">
+                  <Link to={`/chat?user=${conn.user?.id}`} className="flex-1 min-w-[110px]">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      className="w-full"
+                    >
+                      <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Message</span>
+                    </Button>
+                  </Link>
+                  <Link to={`/u/${conn.user?.id}`}>
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
-                      className="w-full"
                     >
                       View profile
                     </Button>

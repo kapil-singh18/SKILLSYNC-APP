@@ -34,3 +34,10 @@ npm run dev
 npm run build
 npm run lint
 ```
+
+## Real-time notes
+
+- **CORS (`CLIENT_URL`):** Socket.io restricts cross-origin WebSocket and polling connections strictly to `CLIENT_URL` with `credentials: true`. Ensure `CLIENT_URL` matches your deployed client origin exactly.
+- **Single-instance presence:** Socket.io presence counts, per-user socket rate-limit buckets, and typing timers are stored in single-instance process memory (`server/src/services/chat/realtime.js`). Scaling beyond one Node.js instance would require a shared Socket.io Redis adapter and external presence store.
+- **Render free tier sleep & reconnection:** On Render's free tier, idle server instances spin down and drop active sockets when sleeping. The client automatically reconnects with exponential backoff, rejoins the active study room channel, and re-fetches recent messages and unread counts on reconnect without duplicating optimistic or persisted messages.
+

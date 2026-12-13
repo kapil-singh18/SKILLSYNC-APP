@@ -1,10 +1,13 @@
+import http from 'http';
 import app from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import config from './config/env.js';
 import logger from './config/logger.js';
 import { ensureSkillsBootstrapped } from './services/bootstrapService.js';
+import { closeSocketServer, initSocketServer } from './socket/index.js';
 
 let server;
+let io;
 let isShuttingDown = false;
 
 async function shutdown(signal) {
@@ -20,6 +23,11 @@ async function shutdown(signal) {
   forceExitTimer.unref();
 
   try {
+    if (io) {
+      await closeSocketServer(io);
+      logger.info('Socket.io server closed');
+    }
+
     if (server) {
       await new Promise((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));
@@ -41,10 +49,13 @@ async function start() {
     await connectDB();
     await ensureSkillsBootstrapped();
 
-    server = app.listen(config.PORT, () => {
+    server = http.createServer(app);
+    io = initSocketServer(server);
+
+    server.listen(config.PORT, () => {
       logger.info(
         { port: config.PORT, env: config.NODE_ENV },
-        `SkillSync API listening on port ${config.PORT}`,
+        `SkillSync API and Socket.io listening on port ${config.PORT}`,
       );
     });
 

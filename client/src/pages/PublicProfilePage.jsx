@@ -9,6 +9,7 @@ import {
   Globe,
   GraduationCap,
   MapPin,
+  MessageSquare,
   MoreVertical,
   Pencil,
   ShieldOff,
@@ -217,10 +218,18 @@ export default function PublicProfilePage() {
           ) : (
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {relStatus === 'connected' && (
-                <Badge variant="success">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Connected</span>
-                </Badge>
+                <>
+                  <Badge variant="success">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Connected</span>
+                  </Badge>
+                  <Link to={`/chat?user=${publicProfile.id}`}>
+                    <Button type="button" variant="primary" size="sm">
+                      <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                      <span>Message</span>
+                    </Button>
+                  </Link>
+                </>
               )}
 
               {relStatus === 'pending_sent' && (

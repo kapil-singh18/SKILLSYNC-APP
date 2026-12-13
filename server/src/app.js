@@ -21,6 +21,7 @@ export function createApp({
   roadmapHourlyRateLimitMax,
   roadmapDailyRateLimitMax,
   connectionCreateRateLimitMax,
+  roomCodeJoinRateLimitMax,
 } = {}) {
   const app = express();
 
@@ -57,6 +58,7 @@ export function createApp({
       roadmapHourlyRateLimitMax,
       roadmapDailyRateLimitMax,
       connectionCreateRateLimitMax,
+      roomCodeJoinRateLimitMax,
     }),
   );
 

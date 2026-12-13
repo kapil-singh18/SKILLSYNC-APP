@@ -12,7 +12,8 @@
 - **Module 4 (AI skill assessments and profile verification):** Done
 - **Module 5 (AI learning roadmaps and progress tracking):** Done
 - **Module 6 (AI matching, connection/mentorship requests, and blocking):** Done
-- **Modules 7–15:** Pending
+- **Module 7 (Real-time direct messaging and study rooms via Socket.io):** Done
+- **Modules 8–15:** Pending
 
 ---
 
@@ -162,6 +163,27 @@
 
 ---
 
+## Real-Time Direct Messaging & Study Rooms (Module 7)
+
+- **No New Environment Variables:** Uses existing `CLIENT_URL` for Socket.io CORS and `JWT_SECRET` for socket handshake & periodic session re-verification.
+- **Data Models:**
+  - `Conversation` (`server/src/models/Conversation.js`): `participants` (2 distinct sorted `User` refs), unique positional index `{ 'participants.0': 1, 'participants.1': 1 }`, `{ participants: 1, lastMessageAt: -1 }`, `lastMessage` (`{ text, sender, createdAt }`, preview truncated to 120 chars), `lastMessageAt`, `reads` (`[{ user, lastReadAt, lastReadMessageId }]`), timestamps. Unread counts are computed dynamically from read pointers.
+  - `Room` (`server/src/models/Room.js`): `name` (2–60), `topic` (max 200), `tags` (max 5, max 30 chars each), `visibility` (`public | private`), `owner` (ref `User`), `members` (`[{ user, role: 'owner' | 'member', joinedAt, lastReadAt, lastReadMessageId }]`), `maxMembers` (2–50, default 25), `inviteCode` (10-char unique sparse uppercase alphanumeric, private rooms only, owner-visible), `status` (`active | archived`), `lastMessageAt`, timestamps. Indexes: `{ 'members.user': 1, status: 1 }`, `{ visibility: 1, status: 1, lastMessageAt: -1 }`, `{ owner: 1, status: 1 }`, text index `{ name: 'text', tags: 'text' }`.
+  - `Message` (`server/src/models/Message.js`): XOR validator ensuring exactly one of `conversation` or `room` is set, `sender` (ref `User`), `text` (plain text 1–2000 chars unless soft-deleted), `clientId` (max 64 chars), `deletedAt`, `createdAt`. Indexes: `{ conversation: 1, createdAt: -1, _id: -1 }`, `{ room: 1, createdAt: -1, _id: -1 }`, partial unique `{ sender: 1, clientId: 1 }` (`clientId` is a string).
+- **Access, Sanitization & Realtime Rules:**
+  - DMs require an `accepted`, unblocked `Connection` with an active, email-verified non-admin peer; connection removal or blocking emits `connection:ended` and disables further messaging; blocking also removes the blocked user from rooms owned by the blocker (`room:removed`) and blocks re-joining rooms owned by either blocked party.
+  - Messages are stored and rendered strictly as plain text (control chars stripped, >3 consecutive blank lines collapsed, literal `<...>` preserved without stripping or HTML evaluation). Soft deletion clears `text`, sets `deletedAt`, emits `message:deleted`, and returns `{ deleted: true }` with no `text`.
+  - Socket.io (`server/src/socket/index.js`): `maxHttpBufferSize: 10240`, `pingInterval: 25000`, `pingTimeout: 20000`, max `5` concurrent sockets per user, re-checks `User.tokenVersion`/`isActive`/`emailVerified` every `60s` on incoming events, rate-limits messages to `20 / 10s` per user across sockets (disconnecting at `5` violations), and uses single-instance in-memory presence tracking (`user:<id>` and `room:<id>` channels).
+- **REST Endpoints (`/api/chat`, all protected + email-verified):**
+  - `GET /api/chat/conversations`, `POST /api/chat/conversations/:userId`, `GET /api/chat/conversations/:userId/messages`
+  - `GET /api/chat/rooms/mine`, `GET /api/chat/rooms/browse`, `POST /api/chat/rooms`, `GET /api/chat/rooms/:id`, `POST /api/chat/rooms/:id/join`, `POST /api/chat/rooms/join-by-code` (10/hr rate limit, generic non-enumerable error), `POST /api/chat/rooms/:id/leave`, `POST /api/chat/rooms/:id/transfer`, `PATCH /api/chat/rooms/:id`, `POST /api/chat/rooms/:id/invite-code/regenerate`, `DELETE /api/chat/rooms/:id/members/:userId`, `DELETE /api/chat/rooms/:id`, `GET /api/chat/rooms/:id/messages`
+  - `DELETE /api/chat/messages/:id`, `POST /api/chat/read`, `GET /api/chat/unread-summary`, `GET /api/chat/presence`
+- **Socket.io Events:**
+  - **Client → Server (with ack `{ ok: true, data } | { ok: false, error: { code, message } }`):** `dm:send` (`{ toUserId, text, clientId }`), `room:join` (`{ roomId }`), `room:leave` (`{ roomId }`), `room:send` (`{ roomId, text, clientId }`), `typing` (`{ scope, targetId, isTyping }`), `read` (`{ scope, targetId, lastMessageId? }`).
+  - **Server → Client:** `dm:new`, `room:new`, `room:updated`, `room:removed` (`{ roomId, reason }`), `message:deleted`, `typing`, `read:update`, `presence:update`, `connection:ended` (`{ userId, reason }`).
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -202,7 +224,7 @@
 4. **Module 4:** Skill assessments + verified skills _(Done)_
 5. **Module 5:** AI roadmaps _(Done)_
 6. **Module 6:** AI matching + connection/mentorship requests _(Done)_
-7. **Module 7:** Real-time chat (DM + study rooms)
+7. **Module 7:** Real-time chat (DM + study rooms) _(Done)_
 8. **Module 8:** Notifications (in-app + email)
 9. **Module 9:** Projects + Kanban
 10. **Module 10:** Resume upload + AI analysis

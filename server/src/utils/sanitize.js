@@ -35,6 +35,37 @@ export function sanitizeMultilineText(value) {
 }
 
 /**
+ * Sanitizes chat messages as strict PLAIN TEXT: preserves literal characters
+ * (including angle brackets / HTML syntax), strips ASCII control characters,
+ * normalizes line endings, collapses more than 3 consecutive blank lines, and trims.
+ *
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function sanitizePlainMessageText(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/\r\n?/g, '\n')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\t/g, ' ')
+    .replace(/\n(?:[ \t]*\n){4,}/g, '\n\n\n\n')
+    .trim();
+}
+
+/**
+ * Builds a single-line plain-text preview (up to 120 chars) for conversation summaries.
+ *
+ * @param {string} plainText
+ * @param {number} maxLen
+ * @returns {string}
+ */
+export function buildPlainMessagePreview(plainText, maxLen = 120) {
+  if (typeof plainText !== 'string') return '';
+  return plainText.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+/**
  * Produces a deterministic lowercase slug for skill matching and deduplication.
  *
  * @param {unknown} name

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Compass, UserPlus, Users } from 'lucide-react';
+import { ArrowRight, Compass, FolderKanban, UserPlus, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { discoverMatchesApi } from '../api/matches';
 import { CompletenessCard } from '../components/profile';
@@ -21,6 +21,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { useConnectionStore } from '../store/connectionStore';
 import { useProfileStore } from '../store/profileStore';
+import { useProjectStore } from '../store/projectStore';
 import { useRoadmapStore } from '../store/roadmapStore';
 
 export default function DashboardPage() {
@@ -36,6 +37,10 @@ export default function DashboardPage() {
   const counts = useConnectionStore((s) => s.counts);
   const fetchCounts = useConnectionStore((s) => s.fetchCounts);
 
+  const myTasks = useProjectStore((s) => s.myTasks);
+  const myTasksStatus = useProjectStore((s) => s.myTasksStatus);
+  const fetchMyTasks = useProjectStore((s) => s.fetchMyTasks);
+
   const [topPeers, setTopPeers] = useState([]);
   const [peersNeedsProfile, setPeersNeedsProfile] = useState(false);
   const [peersLoading, setPeersLoading] = useState(true);
@@ -44,6 +49,7 @@ export default function DashboardPage() {
     fetchProfile().catch(() => {});
     fetchContinueLearning().catch(() => {});
     fetchCounts().catch(() => {});
+    fetchMyTasks().catch(() => {});
 
     let cancelled = false;
     discoverMatchesApi({ type: 'peer', limit: 3, insights: false })
@@ -64,7 +70,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [fetchProfile, fetchContinueLearning, fetchCounts]);
+  }, [fetchProfile, fetchContinueLearning, fetchCounts, fetchMyTasks]);
 
   const greeting = user?.name
     ? `Welcome, ${user.name}`
@@ -188,6 +194,70 @@ export default function DashboardPage() {
             </div>
           }
         />
+      )}
+
+      {myTasksStatus === 'ready' && myTasks.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <FolderKanban className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                <CardTitle>My tasks</CardTitle>
+              </div>
+              <Link
+                to="/projects"
+                className="text-sm font-medium text-accent-text hover:underline inline-flex items-center gap-1"
+              >
+                <span>Open projects</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent className="pb-6 flex flex-col gap-2">
+            {myTasks.slice(0, 6).map((task) => (
+              <Link
+                key={task.id}
+                to={`/projects/${task.project}?task=${task.number}`}
+                className="rounded-md border border-border-subtle bg-surface-raised px-3.5 py-2.5 flex items-center justify-between gap-3 hover:border-border transition-colors"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="text-xs font-mono tabular-nums text-muted shrink-0">
+                    #{task.number}
+                  </span>
+                  <span className="text-sm font-medium text-foreground truncate">
+                    {task.title}
+                  </span>
+                  <span className="hidden sm:inline text-xs text-muted truncate">
+                    · {task.projectTitle}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge
+                    variant={
+                      task.priority === 'high'
+                        ? 'danger'
+                        : task.priority === 'medium'
+                          ? 'warning'
+                          : 'neutral'
+                    }
+                    className="capitalize"
+                  >
+                    {task.priority}
+                  </Badge>
+                  {task.dueDate && (
+                    <span className="text-xs font-mono tabular-nums text-muted">
+                      {new Intl.DateTimeFormat(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                        timeZone: 'UTC',
+                      }).format(new Date(task.dueDate))}
+                    </span>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
       )}
 
       {peersLoading ? (

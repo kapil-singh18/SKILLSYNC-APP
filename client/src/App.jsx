@@ -16,6 +16,7 @@ import NotFoundPage from './pages/NotFoundPage';
 import { useAuthStore } from './store/authStore';
 import { useChatStore } from './store/chatStore';
 import { useNotificationStore } from './store/notificationStore';
+import { useProjectStore } from './store/projectStore';
 import { useToastStore } from './store/toastStore';
 
 function withLayout(layout, element) {
@@ -55,6 +56,7 @@ function AuthSessionBridge() {
       const hadToken = Boolean(useAuthStore.getState().token);
       useChatStore.getState().resetChatState();
       useNotificationStore.getState().resetNotificationState();
+      useProjectStore.getState().resetProjectState();
       logout();
       if (hadToken) {
         addToast({

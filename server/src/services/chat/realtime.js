@@ -93,6 +93,25 @@ export async function emitRoomRemoved(roomId, affectedUserIds = [], reason = 're
   await forceLeaveRoomChannel(roomIdStr, uniqueIds);
 }
 
+export function emitToProject(projectId, event, payload) {
+  if (!ioInstance || !projectId) return;
+  ioInstance.to(`project:${projectId.toString()}`).emit(event, payload);
+}
+
+export async function forceLeaveProjectChannel(projectId, userIds = []) {
+  if (!ioInstance || !projectId) return;
+  const projectChannel = `project:${projectId.toString()}`;
+  if (!Array.isArray(userIds) || userIds.length === 0) {
+    ioInstance.in(projectChannel).socketsLeave(projectChannel);
+    return;
+  }
+  await Promise.all(
+    userIds.map((uid) =>
+      ioInstance.in(`user:${uid.toString()}`).socketsLeave(projectChannel),
+    ),
+  );
+}
+
 export function emitConnectionEnded(userAId, userBId, reason = 'connection_removed') {
   if (!ioInstance || !userAId || !userBId) return;
   const idA = userAId.toString();

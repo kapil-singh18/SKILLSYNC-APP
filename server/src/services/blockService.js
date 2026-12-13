@@ -41,6 +41,7 @@ export async function blockUser(blockerId, targetUserId) {
   const affectedRooms = await Room.find({
     owner: blockerId,
     status: 'active',
+    linkedProject: null,
     'members.user': targetUserId,
   }).lean();
 

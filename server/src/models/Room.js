@@ -112,6 +112,11 @@ const roomSchema = new Schema(
       type: Date,
       default: null,
     },
+    linkedProject: {
+      type: Schema.Types.ObjectId,
+      ref: 'Project',
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -121,6 +126,7 @@ const roomSchema = new Schema(
 roomSchema.index({ 'members.user': 1, status: 1 });
 roomSchema.index({ visibility: 1, status: 1, lastMessageAt: -1 });
 roomSchema.index({ owner: 1, status: 1 });
+roomSchema.index({ linkedProject: 1 }, { sparse: true });
 roomSchema.index({ name: 'text', tags: 'text' });
 
 const Room = mongoose.models.Room || mongoose.model('Room', roomSchema);

@@ -16,6 +16,7 @@ import { useConnectionStore } from '../../store/connectionStore';
 import { useMatchStore } from '../../store/matchStore';
 import { useNotificationStore } from '../../store/notificationStore';
 import { useProfileStore } from '../../store/profileStore';
+import { useProjectStore } from '../../store/projectStore';
 import { useRoadmapStore } from '../../store/roadmapStore';
 import { useToastStore } from '../../store/toastStore';
 import { useUiStore } from '../../store/uiStore';
@@ -113,6 +114,7 @@ export function AppLayout({ children }) {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const resetProfileState = useProfileStore((s) => s.resetProfileState);
+  const resetProjectState = useProjectStore((s) => s.resetProjectState);
   const resetAssessmentState = useAssessmentStore((s) => s.resetAssessmentState);
   const resetRoadmapState = useRoadmapStore((s) => s.resetRoadmapState);
   const resetMatchState = useMatchStore((s) => s.resetMatchState);
@@ -151,6 +153,7 @@ export function AppLayout({ children }) {
     initRealtime({
       onAuthError: () => {
         resetProfileState();
+        resetProjectState();
         resetAssessmentState();
         resetRoadmapState();
         resetMatchState();
@@ -189,6 +192,7 @@ export function AppLayout({ children }) {
     teardownRealtime,
     teardownNotificationRealtime,
     resetProfileState,
+    resetProjectState,
     resetAssessmentState,
     resetRoadmapState,
     resetMatchState,
@@ -202,6 +206,7 @@ export function AppLayout({ children }) {
 
   const handleLogout = () => {
     resetProfileState();
+    resetProjectState();
     resetAssessmentState();
     resetRoadmapState();
     resetMatchState();

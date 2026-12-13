@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import {
   Award,
+  FolderKanban,
   LayoutDashboard,
   Map,
   MessageSquare,
@@ -19,6 +20,8 @@ const RoadmapsPage = lazy(() => import('../pages/RoadmapsPage'));
 const RoadmapDetailPage = lazy(() => import('../pages/RoadmapDetailPage'));
 const NetworkPage = lazy(() => import('../pages/NetworkPage'));
 const ChatPage = lazy(() => import('../pages/ChatPage'));
+const ProjectsPage = lazy(() => import('../pages/ProjectsPage'));
+const ProjectDetailPage = lazy(() => import('../pages/ProjectDetailPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
 const UnsubscribePage = lazy(() => import('../pages/UnsubscribePage'));
 const TermsPage = lazy(() => import('../pages/TermsPage'));
@@ -165,6 +168,26 @@ export const routeRegistry = [
   {
     path: '/roadmaps/:id',
     element: RoadmapDetailPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/projects',
+    element: ProjectsPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: {
+      label: 'Projects',
+      icon: FolderKanban,
+      enabled: true,
+    },
+  },
+  {
+    path: '/projects/:id',
+    element: ProjectDetailPage,
     layout: 'app',
     guard: 'protected',
     enabled: true,

@@ -14,7 +14,8 @@
 - **Module 6 (AI matching, connection/mentorship requests, and blocking):** Done
 - **Module 7 (Real-time direct messaging and study rooms via Socket.io):** Done
 - **Module 8 (Notifications: in-app center, email preferences, DM reminders, unsubscribe):** Done
-- **Modules 9–15:** Pending
+- **Module 9 (Team projects, Kanban boards, invitations/requests, linked chat room sync):** Done
+- **Modules 10–15:** Pending
 
 ---
 
@@ -31,7 +32,7 @@
 
 ## Locked Stack
 
-- **Client:** React 18 + Vite, TailwindCSS, React Router v6 (lazy-loaded routes), Zustand, Axios, `lucide-react`, `zod`
+- **Client:** React 18 + Vite, TailwindCSS, React Router v6 (lazy-loaded routes), Zustand, Axios, `lucide-react`, `zod`, `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` (Kanban board drag-and-drop)
 - **Server:** Node.js 20+, Express 4.x (pinned to 4.x, do NOT upgrade to 5.x), Mongoose, Socket.io (added in Module 7), Zod for validation, `pino` + `pino-http` for logging, `bcryptjs`, `jsonwebtoken`, `cloudinary`, `multer`
 - **Database:** MongoDB Atlas
 - **Auth:** Custom JWT + `bcryptjs` (Module 2)
@@ -206,6 +207,34 @@
 
 ---
 
+## Team Projects & Collaborative Kanban Boards (Module 9)
+
+- **No New Environment Variables:** Reuses Socket.io (`CLIENT_URL`, `JWT_SECRET`), Module 7 `Room`, and Module 8 notifications registry (`registerNotificationType`).
+- **Data Models:**
+  - `Project` (`server/src/models/Project.js`): `title` (3–80), `description` (max 1000), `status` (`active | completed | archived`), `visibility` (`private | public`), `owner` (ref `User`), `members` (`[{ user, role: 'owner' | 'member', joinedAt }]`), `lookingFor` (max 8 normalized skill strings, max 40 chars), `maxMembers` (2–20, default 8), `chatRoom` (ref `Room`), `taskCounter`, `version`, `completedAt`, timestamps. Indexes: `{ 'members.user': 1, status: 1 }`, `{ visibility: 1, status: 1, updatedAt: -1 }`, `{ lookingFor: 1 }`, `{ owner: 1, status: 1 }`, text index `{ title: 'text', description: 'text' }`.
+  - `Task` (`server/src/models/Task.js`): `project`, `number` (atomic sequential `#1, #2...` via `$inc` on `Project.taskCounter`), `title` (2–120), `description` (max 1000), fixed `column` (`todo | in_progress | review | done`), `position` (floating-point order, step `1024`, bulk column rebalance when gap `<= 0.001`), `priority` (`low | medium | high`), `assignee` (ref `User` or `null`, must be project member), `labels` (max 5, max 24 chars), `dueDate`, `createdBy`, `completedAt` (set entering `done`, cleared leaving `done`), `version` (optimistic concurrency control), timestamps. Indexes: `{ project: 1, column: 1, position: 1 }`, `{ assignee: 1, column: 1, dueDate: 1 }`, unique `{ project: 1, number: 1 }`.
+  - `ProjectInvite` (`server/src/models/ProjectInvite.js`): `project`, `user`, `kind` (`invite | request`), `invitedBy`, `message` (max 300), `status` (`pending | accepted | declined | cancelled`), `respondedAt`, `declinedAt`, timestamps. Indexes: partial unique `{ project: 1, user: 1 }` (`status === 'pending'`), `{ user: 1, status: 1 }`, `{ project: 1, status: 1, kind: 1, createdAt: -1 }`.
+  - `Room.linkedProject` (`server/src/models/Room.js`): sparse ref linking each project's private `Room` back to its `Project`.
+- **Caps, Rate Limits & Concurrency Guards (`server/src/config/projects.js`):**
+  - Max `5` active owned projects per user (`completed` and `archived` excluded); max `10` active member projects per user; max `5` created projects per 24 hours per user; max `200` tasks per project; max `3` pending join requests per user; `7`-day decline cooldown before re-requesting the same project.
+  - Project edits (`PATCH /api/projects/:id`), task edits (`PATCH /api/projects/:id/tasks/:taskId`), and task moves (`POST /api/projects/:id/tasks/:taskId/move`) require optimistic `version` matching (`409 VERSION_CONFLICT` with `details.latest`).
+  - `acceptProjectInvite` claims the invite atomically and uses an atomic `$expr: { $lt: [{ $size: '$members' }, '$maxMembers'] }` push with status rollback so concurrent accepts for the final slot cannot exceed `maxMembers`.
+- **Linked Chat Room Sync & Blocking Exception:**
+  - Creating a project automatically creates a private linked `Room` (`linkedProject` set); project updates (`title` clamped to 60 chars, `maxMembers`), membership joins/leaves/removals, ownership transfer, archiving, restoring, and deletion sync automatically to that `Room`.
+  - Standalone Module 7 room mutators (`PATCH`, `leave`, `removeMember`, `transfer`, `delete`, `regenerateInviteCode`, standalone `join` / `joinByCode`) return `409 LINKED_ROOM_LOCKED` on project-linked rooms.
+  - `blockService.js` skips rooms with `linkedProject !== null` so blocking between team members never auto-removes them from the project or linked chat room; `GET /api/projects/:id` surfaces `hasBlockConflicts` / `hasBlockWarning` only to the project owner.
+- **Notifications (Module 8 Registry Extensions):**
+  - Registered under category `connections`: `project_invite`, `project_join_request`, `project_request_accepted`, `project_task_assigned` (`emailable: true`, skipped on self-assignment), and `project_member_removed` (`emailable: false`, in-app only).
+- **REST Endpoints (`/api/projects`, all protected + email-verified):**
+  - `GET /mine`, `GET /explore`, `GET /invitations`, `GET /my-tasks`, `POST /`, `GET /:id`, `PATCH /:id`, `POST /:id/status`, `POST /:id/transfer`, `POST /:id/leave`, `DELETE /:id/members/:userId`, `DELETE /:id` (requires exact `confirmTitle`).
+  - `POST /:id/requests`, `POST /:id/invites` (accepted connection required), `GET /:id/pending`, `POST /invites/:inviteId/accept`, `POST /invites/:inviteId/decline`, `POST /invites/:inviteId/cancel`.
+  - `POST /:id/tasks`, `PATCH /:id/tasks/:taskId`, `POST /:id/tasks/:taskId/move`, `DELETE /:id/tasks/:taskId`.
+- **Socket.io Channel (`project:<projectId>`):**
+  - **Client → Server (with ack):** `project:join`, `project:leave`.
+  - **Server → Client:** `task:created`, `task:updated`, `task:moved`, `task:deleted`, `project:updated`, `project:removed` (forces socket channel leave on archive/delete/leave/kick), `member:joined`, `member:left`.
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -248,7 +277,7 @@
 6. **Module 6:** AI matching + connection/mentorship requests _(Done)_
 7. **Module 7:** Real-time chat (DM + study rooms) _(Done)_
 8. **Module 8:** Notifications (in-app + email) _(Done)_
-9. **Module 9:** Projects + Kanban
+9. **Module 9:** Projects + Kanban _(Done)_
 10. **Module 10:** Resume upload + AI analysis
 11. **Module 11:** Jobs (Adzuna, AI fit score, skill gap)
 12. **Module 12:** Applications tracker + mentor-posted opportunities

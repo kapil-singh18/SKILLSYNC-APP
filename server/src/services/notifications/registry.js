@@ -175,3 +175,77 @@ registerNotificationType('room_member_removed', {
   },
   buildLink: () => '/chat',
 });
+
+// --- Module 9 Project Notification Types ---
+
+registerNotificationType('project_invite', {
+  category: 'connections',
+  emailable: true,
+  buildTitle: () => 'Project invitation',
+  buildBody: ({ actorName, data }) => {
+    const who = actorName || 'Someone';
+    const title = data?.projectTitle || 'a team project';
+    return `${who} invited you to join "${title}".`;
+  },
+  buildLink: () => '/projects?tab=invitations',
+  buildEmailSubject: ({ actorName, data }) =>
+    `${actorName || 'Someone'} invited you to "${data?.projectTitle || 'a project'}" on SkillSync`,
+});
+
+registerNotificationType('project_join_request', {
+  category: 'connections',
+  emailable: true,
+  buildTitle: () => 'Project join request',
+  buildBody: ({ actorName, data }) => {
+    const who = actorName || 'Someone';
+    const title = data?.projectTitle || 'your project';
+    return `${who} requested to join "${title}".`;
+  },
+  buildLink: ({ data }) =>
+    data?.projectId ? `/projects/${data.projectId}?tab=members` : '/projects',
+  buildEmailSubject: ({ actorName, data }) =>
+    `${actorName || 'Someone'} requested to join "${data?.projectTitle || 'your project'}" on SkillSync`,
+});
+
+registerNotificationType('project_request_accepted', {
+  category: 'connections',
+  emailable: true,
+  buildTitle: () => 'Joined project team',
+  buildBody: ({ data }) => {
+    const title = data?.projectTitle || 'the project';
+    return `You are now a member of "${title}".`;
+  },
+  buildLink: ({ data }) =>
+    data?.projectId ? `/projects/${data.projectId}` : '/projects',
+  buildEmailSubject: ({ data }) =>
+    `You joined "${data?.projectTitle || 'a project'}" on SkillSync`,
+});
+
+registerNotificationType('project_task_assigned', {
+  category: 'connections',
+  emailable: true,
+  buildTitle: () => 'Task assigned to you',
+  buildBody: ({ actorName, data }) => {
+    const who = actorName || 'A teammate';
+    const taskTitle = data?.taskTitle || 'a task';
+    const projectTitle = data?.projectTitle ? ` in "${data.projectTitle}"` : '';
+    return `${who} assigned "${taskTitle}" to you${projectTitle}.`;
+  },
+  buildLink: ({ data }) =>
+    data?.projectId
+      ? `/projects/${data.projectId}${data?.taskNumber ? `?task=${data.taskNumber}` : ''}`
+      : '/projects',
+  buildEmailSubject: ({ data }) =>
+    `Task assigned: ${data?.taskTitle || 'New task'} on SkillSync`,
+});
+
+registerNotificationType('project_member_removed', {
+  category: 'connections',
+  emailable: false,
+  buildTitle: () => 'Removed from project',
+  buildBody: ({ data }) => {
+    const title = data?.projectTitle || 'a project';
+    return `You were removed from "${title}".`;
+  },
+  buildLink: () => '/projects',
+});

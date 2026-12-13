@@ -157,6 +157,7 @@ export function RoomInfoDrawer({ open, onClose, roomId }) {
     );
   }
 
+  const isLinkedProject = Boolean(room.linkedProject);
   const isOwner = room.owner === authUser?.id;
   const members = Array.isArray(room.members) ? room.members : [];
   const otherMembers = members.filter((m) => m.user?.id !== authUser?.id);
@@ -308,7 +309,21 @@ export function RoomInfoDrawer({ open, onClose, roomId }) {
                   ))}
                 </div>
               )}
-              {isOwner && (
+              {isLinkedProject && (
+                <div className="mt-2 rounded-md border border-border bg-surface p-3 flex flex-col gap-2">
+                  <p className="text-xs text-muted">
+                    This chat room is linked to a team project. Manage members, title, and settings on the project page.
+                  </p>
+                  <Link
+                    to={`/projects/${room.linkedProject}`}
+                    onClick={onClose}
+                    className="text-xs font-medium text-accent-text hover:underline self-start"
+                  >
+                    Open project workspace
+                  </Link>
+                </div>
+              )}
+              {isOwner && !isLinkedProject && (
                 <div className="pt-2">
                   <Button
                     type="button"
@@ -325,7 +340,7 @@ export function RoomInfoDrawer({ open, onClose, roomId }) {
           )}
 
           {/* Private Room Invite Code (owner-only) */}
-          {isOwner && room.visibility === 'private' && room.inviteCode && (
+          {isOwner && !isLinkedProject && room.visibility === 'private' && room.inviteCode && (
             <div className="rounded-lg border border-border bg-surface p-3.5 flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-foreground">
@@ -408,7 +423,7 @@ export function RoomInfoDrawer({ open, onClose, roomId }) {
                       </div>
                     </Link>
 
-                    {isOwner && !memberIsOwner && (
+                    {isOwner && !isLinkedProject && !memberIsOwner && (
                       <Button
                         type="button"
                         variant="ghost"
@@ -427,7 +442,7 @@ export function RoomInfoDrawer({ open, onClose, roomId }) {
           </div>
 
           {/* Transfer Ownership (owner-only if other members exist) */}
-          {isOwner && otherMembers.length > 0 && (
+          {isOwner && !isLinkedProject && otherMembers.length > 0 && (
             <div className="pt-4 border-t border-border-subtle flex flex-col gap-3">
               <h4 className="font-display text-sm font-semibold text-foreground">
                 Transfer ownership
@@ -459,34 +474,36 @@ export function RoomInfoDrawer({ open, onClose, roomId }) {
           )}
 
           {/* Leave / Archive actions */}
-          <div className="pt-4 border-t border-border-subtle flex flex-col gap-2">
-            {isOwner ? (
-              <>
+          {!isLinkedProject && (
+            <div className="pt-4 border-t border-border-subtle flex flex-col gap-2">
+              {isOwner ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    onClick={() => setArchiveModalOpen(true)}
+                    className="w-full"
+                  >
+                    <Archive className="h-4 w-4" aria-hidden="true" />
+                    <span>Archive room</span>
+                  </Button>
+                  <p className="text-xs text-muted">
+                    To leave without closing the room, transfer ownership to another member first.
+                  </p>
+                </>
+              ) : (
                 <Button
                   type="button"
                   variant="danger"
-                  onClick={() => setArchiveModalOpen(true)}
+                  onClick={() => setLeaveModalOpen(true)}
                   className="w-full"
                 >
-                  <Archive className="h-4 w-4" aria-hidden="true" />
-                  <span>Archive room</span>
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <span>Leave room</span>
                 </Button>
-                <p className="text-xs text-muted">
-                  To leave without closing the room, transfer ownership to another member first.
-                </p>
-              </>
-            ) : (
-              <Button
-                type="button"
-                variant="danger"
-                onClick={() => setLeaveModalOpen(true)}
-                className="w-full"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>Leave room</span>
-              </Button>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       </Drawer>
 

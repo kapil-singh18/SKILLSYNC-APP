@@ -8,6 +8,7 @@ import healthRoutes from './healthRoutes.js';
 import createMatchingRoutes from './matchingRoutes.js';
 import createNotificationRoutes from './notificationRoutes.js';
 import createProfileRoutes from './profileRoutes.js';
+import createProjectRoutes from './projectRoutes.js';
 import createRoadmapRoutes from './roadmapRoutes.js';
 import createSkillRoutes from './skillRoutes.js';
 import createUserRoutes from './userRoutes.js';
@@ -24,6 +25,7 @@ export function createApiRouter({
   connectionCreateRateLimitMax,
   roomCodeJoinRateLimitMax,
   unsubscribeRateLimitMax,
+  projectDailyRateLimitMax,
 } = {}) {
   const router = Router();
 
@@ -57,6 +59,10 @@ export function createApiRouter({
   router.use(
     '/notifications',
     createNotificationRoutes({ unsubscribeRateLimitMax }),
+  );
+  router.use(
+    '/projects',
+    createProjectRoutes({ projectDailyRateLimitMax }),
   );
 
   return router;

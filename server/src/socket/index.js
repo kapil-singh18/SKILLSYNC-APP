@@ -13,6 +13,7 @@ import {
 } from '../config/chat.js';
 import config from '../config/env.js';
 import logger from '../config/logger.js';
+import Project from '../models/Project.js';
 import Room from '../models/Room.js';
 import User from '../models/User.js';
 import {
@@ -34,6 +35,7 @@ import {
   setSocketIoInstance,
   unregisterUserSocket,
 } from '../services/chat/realtime.js';
+import { assertProjectMember } from '../services/projects/helpers.js';
 import { verifyAccessToken } from '../utils/tokens.js';
 import {
   socketDmSendSchema,
@@ -42,6 +44,7 @@ import {
   socketRoomSendSchema,
   socketTypingSchema,
 } from '../validators/chatValidator.js';
+import { socketProjectChannelSchema } from '../validators/projectValidator.js';
 
 function safeAck(ack, payload) {
   if (typeof ack === 'function') {
@@ -353,6 +356,56 @@ export function initSocketServer(
           ack,
           err?.code || 'ROOM_LEAVE_FAILED',
           err?.message || 'Unable to leave room channel.',
+        );
+      }
+    });
+
+    socket.on('project:join', async (rawPayload, ack) => {
+      try {
+        const session = await ensureSessionValid(socket);
+        if (!session.valid) {
+          sendErrorAck(ack, session.code, session.message);
+          socket.disconnect(true);
+          return;
+        }
+
+        const parsed = socketProjectChannelSchema.safeParse(rawPayload);
+        if (!parsed.success) {
+          sendErrorAck(ack, 'VALIDATION_ERROR', formatZodSocketError(parsed.error));
+          return;
+        }
+
+        const { projectId } = parsed.data;
+        const project = await Project.findById(projectId).select('members owner status').lean();
+        assertProjectMember(project, session.user._id);
+
+        await socket.join(`project:${projectId}`);
+        safeAck(ack, { ok: true, data: { projectId } });
+      } catch (err) {
+        sendErrorAck(
+          ack,
+          err?.code || 'PROJECT_JOIN_FAILED',
+          err?.message || 'Unable to join project channel.',
+        );
+      }
+    });
+
+    socket.on('project:leave', async (rawPayload, ack) => {
+      try {
+        const parsed = socketProjectChannelSchema.safeParse(rawPayload);
+        if (!parsed.success) {
+          sendErrorAck(ack, 'VALIDATION_ERROR', formatZodSocketError(parsed.error));
+          return;
+        }
+
+        const { projectId } = parsed.data;
+        await socket.leave(`project:${projectId}`);
+        safeAck(ack, { ok: true, data: { projectId } });
+      } catch (err) {
+        sendErrorAck(
+          ack,
+          err?.code || 'PROJECT_LEAVE_FAILED',
+          err?.message || 'Unable to leave project channel.',
         );
       }
     });

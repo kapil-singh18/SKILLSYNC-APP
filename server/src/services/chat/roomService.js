@@ -41,6 +41,22 @@ function generateInviteCode(length = ROOM_INVITE_CODE_LENGTH) {
 const GENERIC_JOIN_CODE_ERROR_MESSAGE =
   'Unable to join room. The invite code may be invalid, expired, or the room is full.';
 
+function assertNotLinkedProjectRoom(room) {
+  if (room?.linkedProject) {
+    throw new AppError(
+      'This room is linked to a project and must be managed from the project page.',
+      409,
+      'LINKED_ROOM_LOCKED',
+    );
+  }
+}
+
+function clampProjectRoomName(title = '') {
+  const cleaned = String(title || '').replace(/\s+/g, ' ').trim();
+  const sliced = cleaned.slice(0, 60).trim();
+  return sliced.length >= 2 ? sliced : 'Project Chat';
+}
+
 function formatRoomSummary(room, viewerIdStr, unreadCount = 0) {
   const ownerId = room.owner?._id
     ? room.owner._id.toString()
@@ -60,6 +76,7 @@ function formatRoomSummary(room, viewerIdStr, unreadCount = 0) {
     memberCount: Array.isArray(room.members) ? room.members.length : 0,
     maxMembers: room.maxMembers,
     status: room.status,
+    linkedProject: room.linkedProject ? room.linkedProject.toString() : null,
     lastMessageAt: room.lastMessageAt || null,
     createdAt: room.createdAt,
     updatedAt: room.updatedAt,
@@ -107,6 +124,7 @@ function formatRoomDetail(room, viewerIdStr) {
     memberCount: members.length,
     maxMembers: room.maxMembers,
     status: room.status,
+    linkedProject: room.linkedProject ? room.linkedProject.toString() : null,
     lastMessageAt: room.lastMessageAt || null,
     createdAt: room.createdAt,
     updatedAt: room.updatedAt,
@@ -132,6 +150,7 @@ function formatPublicRoomUpdateEvent(room) {
     memberCount: Array.isArray(room.members) ? room.members.length : 0,
     maxMembers: room.maxMembers,
     status: room.status,
+    linkedProject: room.linkedProject ? room.linkedProject.toString() : null,
     lastMessageAt: room.lastMessageAt || null,
   };
 }
@@ -249,6 +268,7 @@ export async function createRoom(
   const ownedCount = await Room.countDocuments({
     owner: user._id,
     status: 'active',
+    linkedProject: null,
   });
 
   if (ownedCount >= ROOM_MAX_OWNED_PER_USER) {
@@ -322,6 +342,8 @@ export async function joinPublicRoom(user, roomId) {
   if (!existing || existing.status !== 'active') {
     throw new AppError('Study room not found.', 404, 'ROOM_NOT_FOUND');
   }
+
+  assertNotLinkedProjectRoom(existing);
 
   if (existing.visibility !== 'public') {
     throw new AppError(
@@ -415,7 +437,7 @@ export async function joinRoomByCode(user, rawCode) {
     status: 'active',
   }).lean();
 
-  if (!existing) {
+  if (!existing || existing.linkedProject) {
     throw new AppError(GENERIC_JOIN_CODE_ERROR_MESSAGE, 400, 'JOIN_FAILED');
   }
 
@@ -481,6 +503,7 @@ export async function leaveRoom(user, roomId) {
   const userIdStr = user._id.toString();
   const room = await Room.findById(roomId);
   assertCanAccessRoom(user, room);
+  assertNotLinkedProjectRoom(room);
 
   if (room.owner.toString() === userIdStr) {
     throw new AppError(
@@ -506,6 +529,7 @@ export async function transferRoomOwnership(user, roomId, targetUserId) {
   const userIdStr = user._id.toString();
   const room = await Room.findById(roomId);
   assertCanAccessRoom(user, room);
+  assertNotLinkedProjectRoom(room);
 
   if (room.owner.toString() !== userIdStr) {
     throw new AppError(
@@ -544,6 +568,7 @@ export async function transferRoomOwnership(user, roomId, targetUserId) {
   const targetOwnedCount = await Room.countDocuments({
     owner: targetUserId,
     status: 'active',
+    linkedProject: null,
   });
   if (targetOwnedCount >= ROOM_MAX_OWNED_PER_USER) {
     throw new AppError(
@@ -574,6 +599,7 @@ export async function updateRoom(user, roomId, updates) {
   const userIdStr = user._id.toString();
   const room = await Room.findById(roomId);
   assertCanAccessRoom(user, room);
+  assertNotLinkedProjectRoom(room);
 
   if (room.owner.toString() !== userIdStr) {
     throw new AppError(
@@ -627,6 +653,7 @@ export async function regenerateRoomInviteCode(user, roomId) {
   const userIdStr = user._id.toString();
   const room = await Room.findById(roomId);
   assertCanAccessRoom(user, room);
+  assertNotLinkedProjectRoom(room);
 
   if (room.owner.toString() !== userIdStr) {
     throw new AppError(
@@ -666,6 +693,7 @@ export async function removeRoomMember(user, roomId, targetUserId) {
   const userIdStr = user._id.toString();
   const room = await Room.findById(roomId);
   assertCanAccessRoom(user, room);
+  assertNotLinkedProjectRoom(room);
 
   if (room.owner.toString() !== userIdStr) {
     throw new AppError(
@@ -715,6 +743,7 @@ export async function archiveRoom(user, roomId) {
   const userIdStr = user._id.toString();
   const room = await Room.findById(roomId);
   assertCanAccessRoom(user, room);
+  assertNotLinkedProjectRoom(room);
 
   if (room.owner.toString() !== userIdStr) {
     throw new AppError(
@@ -735,4 +764,156 @@ export async function archiveRoom(user, roomId) {
     archived: true,
     roomId: room._id.toString(),
   };
+}
+
+// --- Module 9 Linked Project Room Sync Helpers ---
+
+export async function createLinkedProjectRoom({
+  projectId,
+  title,
+  ownerId,
+  maxMembers = 8,
+}) {
+  const now = new Date();
+  const room = await Room.create({
+    name: clampProjectRoomName(title),
+    topic: 'Project team chat',
+    tags: [],
+    visibility: 'private',
+    owner: ownerId,
+    members: [
+      {
+        user: ownerId,
+        role: 'owner',
+        joinedAt: now,
+        lastReadAt: now,
+        lastReadMessageId: null,
+      },
+    ],
+    maxMembers: Math.min(50, Math.max(2, Number(maxMembers) || 8)),
+    status: 'active',
+    lastMessageAt: now,
+    linkedProject: projectId,
+  });
+
+  return room;
+}
+
+export async function syncLinkedRoomMemberAdded(roomId, userId) {
+  if (!roomId || !userId) return;
+  const userIdStr = userId.toString();
+  const latestMsg = await Message.findOne({ room: roomId })
+    .sort({ _id: -1 })
+    .select('_id')
+    .lean();
+
+  const now = new Date();
+  const updated = await Room.findOneAndUpdate(
+    {
+      _id: roomId,
+      'members.user': { $ne: userId },
+    },
+    {
+      $push: {
+        members: {
+          user: userId,
+          role: 'member',
+          joinedAt: now,
+          lastReadAt: now,
+          lastReadMessageId: latestMsg?._id || null,
+        },
+      },
+    },
+    { returnDocument: 'after' },
+  ).lean();
+
+  if (updated) {
+    broadcastRoomUpdated(updated);
+  } else {
+    const existing = await Room.findById(roomId).lean();
+    if (existing) broadcastRoomUpdated(existing);
+  }
+  emitToUser(userIdStr, 'room:updated', {
+    roomId: roomId.toString(),
+    linkedProjectAdded: true,
+  });
+}
+
+export async function syncLinkedRoomMemberRemoved(
+  roomId,
+  userId,
+  reason = 'removed',
+) {
+  if (!roomId || !userId) return;
+  const userIdStr = userId.toString();
+  const updated = await Room.findOneAndUpdate(
+    { _id: roomId },
+    { $pull: { members: { user: userId } } },
+    { returnDocument: 'after' },
+  ).lean();
+
+  await emitRoomRemoved(roomId.toString(), [userIdStr], reason);
+  if (updated) {
+    broadcastRoomUpdated(updated);
+  }
+}
+
+export async function syncLinkedRoomOwnerTransferred(roomId, newOwnerId) {
+  if (!roomId || !newOwnerId) return;
+  const newOwnerStr = newOwnerId.toString();
+  const room = await Room.findById(roomId);
+  if (!room) return;
+
+  room.owner = new mongoose.Types.ObjectId(newOwnerStr);
+  for (const m of room.members) {
+    m.role = m.user.toString() === newOwnerStr ? 'owner' : 'member';
+  }
+  await room.save();
+  broadcastRoomUpdated(room);
+}
+
+export async function syncLinkedRoomMetadata(roomId, { title, maxMembers } = {}) {
+  if (!roomId) return;
+  const set = {};
+  if (title !== undefined) {
+    set.name = clampProjectRoomName(title);
+  }
+  if (maxMembers !== undefined) {
+    set.maxMembers = Math.min(50, Math.max(2, Number(maxMembers) || 8));
+  }
+  if (Object.keys(set).length === 0) return;
+
+  const updated = await Room.findByIdAndUpdate(
+    roomId,
+    { $set: set },
+    { returnDocument: 'after' },
+  ).lean();
+  if (updated) {
+    broadcastRoomUpdated(updated);
+  }
+}
+
+export async function syncLinkedRoomStatus(roomId, status) {
+  if (!roomId) return;
+  if (status === 'archived') {
+    const room = await Room.findById(roomId);
+    if (!room) return;
+    const memberIds = room.members.map((m) => m.user.toString());
+    room.status = 'archived';
+    room.inviteCode = undefined;
+    await room.save();
+    await emitRoomRemoved(room._id.toString(), memberIds, 'archived');
+    return;
+  }
+
+  if (status === 'active') {
+    const updated = await Room.findByIdAndUpdate(
+      roomId,
+      { $set: { status: 'active' } },
+      { returnDocument: 'after' },
+    ).lean();
+    if (updated) {
+      broadcastRoomUpdated(updated);
+    }
+  }
 }

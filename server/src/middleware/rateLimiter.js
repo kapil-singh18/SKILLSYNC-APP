@@ -282,4 +282,43 @@ export function createUnsubscribeLimiter(maxRequests = 30) {
   });
 }
 
+export function createProjectReadLimiter(maxRequests = 240) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many project requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
+export function createProjectDailyLimiter(maxRequests = 5) {
+  return rateLimit({
+    windowMs: 24 * 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message:
+            'Daily project creation limit reached (5 per day). Please try again tomorrow.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

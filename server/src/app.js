@@ -23,6 +23,7 @@ export function createApp({
   connectionCreateRateLimitMax,
   roomCodeJoinRateLimitMax,
   unsubscribeRateLimitMax,
+  projectDailyRateLimitMax,
 } = {}) {
   const app = express();
 
@@ -61,6 +62,7 @@ export function createApp({
       connectionCreateRateLimitMax,
       roomCodeJoinRateLimitMax,
       unsubscribeRateLimitMax,
+      projectDailyRateLimitMax,
     }),
   );
 

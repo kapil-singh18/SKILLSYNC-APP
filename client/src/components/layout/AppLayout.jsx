@@ -13,6 +13,7 @@ import { useAssessmentStore } from '../../store/assessmentStore';
 import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
 import { useConnectionStore } from '../../store/connectionStore';
+import { useJobStore } from '../../store/jobStore';
 import { useMatchStore } from '../../store/matchStore';
 import { useNotificationStore } from '../../store/notificationStore';
 import { useProfileStore } from '../../store/profileStore';
@@ -125,6 +126,7 @@ export function AppLayout({ children }) {
   const resetMatchState = useMatchStore((s) => s.resetMatchState);
   const resetConnectionState = useConnectionStore((s) => s.resetConnectionState);
   const resetChatState = useChatStore((s) => s.resetChatState);
+  const resetJobState = useJobStore((s) => s.resetJobState);
   const resetNotificationState = useNotificationStore(
     (s) => s.resetNotificationState,
   );
@@ -174,6 +176,7 @@ export function AppLayout({ children }) {
         resetMatchState();
         resetConnectionState();
         resetChatState();
+        resetJobState();
         resetNotificationState();
         logout();
         addToast({
@@ -219,6 +222,7 @@ export function AppLayout({ children }) {
     resetMatchState,
     resetConnectionState,
     resetChatState,
+    resetJobState,
     resetNotificationState,
     logout,
     addToast,
@@ -235,6 +239,7 @@ export function AppLayout({ children }) {
     resetMatchState();
     resetConnectionState();
     resetChatState();
+    resetJobState();
     resetNotificationState();
     logout();
     navigate('/', { replace: true });

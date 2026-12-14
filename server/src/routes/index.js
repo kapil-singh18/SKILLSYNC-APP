@@ -4,7 +4,8 @@ import createAuthRoutes from './authRoutes.js';
 import createBlockRoutes from './blockRoutes.js';
 import createChatRoutes from './chatRoutes.js';
 import createConnectionRoutes from './connectionRoutes.js';
-import healthRoutes from './healthRoutes.js';
+import createHealthRoutes from './healthRoutes.js';
+import createJobRoutes from './jobRoutes.js';
 import createMatchingRoutes from './matchingRoutes.js';
 import createNotificationRoutes from './notificationRoutes.js';
 import createProfileRoutes from './profileRoutes.js';
@@ -18,6 +19,7 @@ export function createApiRouter({
   emailService,
   uploadService,
   geminiClient,
+  adzunaClient,
   authRateLimitMax,
   avatarRateLimitMax,
   assessmentStartRateLimitMax,
@@ -32,10 +34,12 @@ export function createApiRouter({
   resumeUploadDailyRateLimitMax,
   resumeParseOptions,
   resumeAnalysisTimeoutMs,
+  jobSearchRateLimitMax,
+  jobDailyQuotaLimit,
 } = {}) {
   const router = Router();
 
-  router.use('/health', healthRoutes);
+  router.use('/health', createHealthRoutes);
   router.use('/auth', createAuthRoutes({ emailService, authRateLimitMax }));
   router.use(
     '/profile',
@@ -88,6 +92,15 @@ export function createApiRouter({
       resumeUploadDailyRateLimitMax,
       resumeParseOptions,
       resumeAnalysisTimeoutMs,
+    }),
+  );
+  router.use(
+    '/jobs',
+    createJobRoutes({
+      adzunaClient,
+      geminiClient,
+      jobSearchRateLimitMax,
+      jobDailyQuotaLimit,
     }),
   );
 

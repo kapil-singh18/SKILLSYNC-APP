@@ -16,7 +16,8 @@
 - **Module 8 (Notifications: in-app center, email preferences, DM reminders, unsubscribe):** Done
 - **Module 9 (Team projects, Kanban boards, invitations/requests, linked chat room sync):** Done
 - **Module 10 (Resume upload, text extraction, deterministic ATS checks, AI analysis, and skill import):** Done
-- **Modules 11–15:** Pending
+- **Module 11 (Live job discovery via Adzuna, deterministic fit scoring, skill gaps, AI fit explanations, and saved jobs):** Done
+- **Modules 12–15:** Pending
 
 ---
 
@@ -64,6 +65,9 @@
 - `GEMINI_API_KEY` (required in production; in non-production, missing key returns `503 SERVICE_NOT_CONFIGURED` when AI generation is required)
 - `GEMINI_MODEL` (default `gemini-2.5-flash`)
 - `GEMINI_TIMEOUT_MS` (default `25000`)
+- `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` (required in production; in non-production, missing keys return `503 SERVICE_NOT_CONFIGURED` on job endpoints)
+- `ADZUNA_DEFAULT_COUNTRY` (lowercase 2-letter code, default `in`)
+- `ADZUNA_TIMEOUT_MS` (default `10000`)
 
 ### Client (`client/.env`)
 - `VITE_API_URL` (backend API base URL, required)
@@ -255,6 +259,32 @@
 
 ---
 
+## Live Job Discovery, Fit Scoring & Saved Jobs (Module 11)
+
+- **Environment Variables (`server/src/config/env.js`, `server/src/config/jobs.js`):**
+  - `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` (required in production, fail fast; missing keys return `503 SERVICE_NOT_CONFIGURED` in non-production—never sample/invented jobs), `ADZUNA_DEFAULT_COUNTRY` (default `in`), `ADZUNA_TIMEOUT_MS` (default `10000`).
+  - Supported countries, currency symbols, weights, limits, and TTL constants live centrally in `server/src/config/jobs.js`.
+- **Adzuna Attribution, Sanitization & URL Safety (`server/src/services/jobs/adzunaClient.js`):**
+  - Attaches `app_id` and `app_key` strictly server-side, redacts credentials from all logs and error messages, enforces `ADZUNA_TIMEOUT_MS` via `AbortController` with 2 retries on `429`/5xx/network errors, decodes HTML entities and strips tags for `snippet` (max 1500 chars), drops items missing `id`, `title`, or valid `https:` `redirect_url`, and renders apply/attribution links solely as `<a target="_blank" rel="noopener noreferrer nofollow">`.
+  - Every job discovery tab (`For you`, `Search`, `Saved`) and detail drawer displays visible **"Jobs by Adzuna"** attribution linking to `https://www.adzuna.com`.
+- **Data Models, TTLs & Quotas:**
+  - `JobListing` (`server/src/models/JobListing.js`): stores normalized Adzuna jobs (`source`, `country`, `externalId` unique) with a **3-day TTL** (`expiresAt`, `expireAfterSeconds: 0`). Expired/missing listings return `404 JOB_EXPIRED`.
+  - `JobSearchCache` (`server/src/models/JobSearchCache.js`): SHA-256 query key (`q`, `country`, `location`, `page`, `sort`, `contract`), **15-minute TTL** (`expireAfterSeconds: 900`). Cache hits serve fresh per-user fit scores and never touch Adzuna or the daily quota.
+  - `JobDailyQuota` (`server/src/models/JobDailyQuota.js`): persists global daily live Adzuna call counts in MongoDB (`JOB_DAILY_QUOTA_CEILING = 250`); once exhausted, uncached calls return `503 JOBS_QUOTA` while cached searches continue working. `GET /api/jobs/search` is also rate-limited to `30/hour/user`.
+  - `SavedJob` (`server/src/models/SavedJob.js`): `user`, `job` (nullable ref), `source`, `country`, `externalId` (unique per user), `savedAt`, max `100` saved jobs per user (`409 SAVED_LIMIT_REACHED`), and a durable `snapshot` (`{ source, country, externalId, title, company, location, snippet, category, contractType, contractTime, salaryMin, salaryMax, salaryIsPredicted, currency, redirectUrl, postedAt }`) preserved beyond the 3-day `JobListing` TTL and designed as the foundation for Module 12 application tracking.
+  - `JobPreference` (`server/src/models/JobPreference.js`): per-user `{ country, location, roles }`.
+  - `JobFitInsight` (`server/src/models/JobFitInsight.js`): caches per-user, per-job AI fit explanations with a **7-day TTL** (`expiresAt`, `expireAfterSeconds: 0`) and enforces a `10/day/user` AI explanation quota.
+- **Deterministic Fit Scoring (`server/src/services/jobs/fit.js`):**
+  - Pure skill extraction (`extractJobSkills`, max 20 skills) uses boundary-safe matching against `Skill` catalog terms in `title + snippet` (snippets are Adzuna previews).
+  - Weighted score (100 pts): **Skills (70)** (`verified: 1.0`, `profile: 0.8`, `resume-only: 0.6`), **Title & Role overlap (20)** (`suggestedRoles`, `headline`, `learningGoals`, title skill hits), and **Level fit (10)**. Marks `confidence: "low"` if `< 2` recognizable skills appear in the preview, and returns `{ score: null, needsProfile: true }` when the user has neither profile skills nor a resume analysis.
+- **AI Fit Explanation Privacy & Cross-Module Bridges (`server/src/services/jobs/fitAiService.js`):**
+  - Generated on demand (`POST /api/jobs/:id/explain`) via Module 4 `geminiClient`, sending strictly untrusted `<job_text>{ title, snippet }</job_text>` + non-PII skill/level context (zero names, emails, user IDs, or full resume text), falling back cleanly to deterministic breakdown copy (`insightSource: 'template'`) on any AI failure.
+  - Missing skills bridge directly to `/roadmaps?goal=...` and matched unverified profile skills link directly to `/assessments?skill=<key>`.
+- **Endpoints (`/api/jobs`, all protected + email-verified):**
+  - `GET /api/jobs/search`, `GET /api/jobs/suggested` (supports `?cacheOnly=1` for the Dashboard `"Jobs for you"` card), `GET /api/jobs/saved`, `POST /api/jobs/saved`, `DELETE /api/jobs/saved/:savedId`, `GET /api/jobs/preferences`, `PUT /api/jobs/preferences`, `GET /api/jobs/:id`, `POST /api/jobs/:id/explain`.
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -299,7 +329,7 @@
 8. **Module 8:** Notifications (in-app + email) _(Done)_
 9. **Module 9:** Projects + Kanban _(Done)_
 10. **Module 10:** Resume upload + AI analysis _(Done)_
-11. **Module 11:** Jobs (Adzuna, AI fit score, skill gap)
+11. **Module 11:** Jobs (Adzuna, AI fit score, skill gap) _(Done)_
 12. **Module 12:** Applications tracker + mentor-posted opportunities
 13. **Module 13:** Mentor sessions
 14. **Module 14:** Global search + admin panel + real dashboard

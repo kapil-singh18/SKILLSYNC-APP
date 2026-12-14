@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import {
   Award,
+  Briefcase,
   FileText,
   FolderKanban,
   LayoutDashboard,
@@ -25,6 +26,7 @@ const ProjectsPage = lazy(() => import('../pages/ProjectsPage'));
 const ProjectDetailPage = lazy(() => import('../pages/ProjectDetailPage'));
 const ResumePage = lazy(() => import('../pages/ResumePage'));
 const ResumeAnalysisPage = lazy(() => import('../pages/ResumeAnalysisPage'));
+const JobsPage = lazy(() => import('../pages/JobsPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
 const UnsubscribePage = lazy(() => import('../pages/UnsubscribePage'));
 const TermsPage = lazy(() => import('../pages/TermsPage'));
@@ -215,6 +217,18 @@ export const routeRegistry = [
     guard: 'protected',
     enabled: true,
     nav: null,
+  },
+  {
+    path: '/jobs',
+    element: JobsPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: {
+      label: 'Jobs',
+      icon: Briefcase,
+      enabled: true,
+    },
   },
   {
     path: '/network',

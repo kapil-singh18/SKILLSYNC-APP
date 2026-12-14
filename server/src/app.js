@@ -15,6 +15,7 @@ export function createApp({
   emailService,
   uploadService,
   geminiClient,
+  adzunaClient,
   authRateLimitMax,
   avatarRateLimitMax,
   assessmentStartRateLimitMax,
@@ -30,6 +31,8 @@ export function createApp({
   resumeUploadDailyRateLimitMax,
   resumeParseOptions,
   resumeAnalysisTimeoutMs,
+  jobSearchRateLimitMax,
+  jobDailyQuotaLimit,
   requestLoggerMiddleware,
 } = {}) {
   const app = express();
@@ -66,6 +69,7 @@ export function createApp({
       emailService,
       uploadService,
       geminiClient,
+      adzunaClient,
       authRateLimitMax,
       avatarRateLimitMax,
       assessmentStartRateLimitMax,
@@ -80,6 +84,8 @@ export function createApp({
       resumeUploadDailyRateLimitMax,
       resumeParseOptions,
       resumeAnalysisTimeoutMs,
+      jobSearchRateLimitMax,
+      jobDailyQuotaLimit,
     }),
   );
 

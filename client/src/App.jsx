@@ -15,6 +15,7 @@ import { routeRegistry } from './lib/routes';
 import NotFoundPage from './pages/NotFoundPage';
 import { useAuthStore } from './store/authStore';
 import { useChatStore } from './store/chatStore';
+import { useJobStore } from './store/jobStore';
 import { useNotificationStore } from './store/notificationStore';
 import { useProjectStore } from './store/projectStore';
 import { useResumeStore } from './store/resumeStore';
@@ -56,6 +57,7 @@ function AuthSessionBridge() {
     registerUnauthorizedHandler(() => {
       const hadToken = Boolean(useAuthStore.getState().token);
       useChatStore.getState().resetChatState();
+      useJobStore.getState().resetJobState();
       useNotificationStore.getState().resetNotificationState();
       useProjectStore.getState().resetProjectState();
       useResumeStore.getState().resetResumeState();

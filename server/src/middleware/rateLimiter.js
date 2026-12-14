@@ -416,4 +416,43 @@ export function createResumeReadLimiter(maxRequests = 120) {
   });
 }
 
+export function createJobSearchLimiter(maxRequests = 30) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message:
+            'Hourly job search limit reached (30 per hour). Please try again later.',
+        },
+      });
+    },
+  });
+}
+
+export function createJobReadLimiter(maxRequests = 120) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many job requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

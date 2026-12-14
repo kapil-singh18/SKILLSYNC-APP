@@ -45,3 +45,4 @@ npm run lint
 ## Deployment
 
 - **Render Health Check Path:** Set the Render **Health Check Path** to `/api/health`.
+- **Required Production Job Env Vars (Adzuna):** Configure `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `ADZUNA_DEFAULT_COUNTRY` (default `in`), and `ADZUNA_TIMEOUT_MS` (default `10000`) on the server environment so live job discovery starts cleanly in production.

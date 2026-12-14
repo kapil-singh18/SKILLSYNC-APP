@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
+import { JOB_DEFAULT_COUNTRY, SUPPORTED_COUNTRY_CODES } from './jobs.js';
 
 dotenv.config();
 
@@ -86,6 +87,25 @@ const envSchema = z
       .min(1000, 'GEMINI_TIMEOUT_MS must be at least 1000ms')
       .max(120000, 'GEMINI_TIMEOUT_MS cannot exceed 120000ms')
       .default(25000),
+    ADZUNA_APP_ID: optionalNonEmpty,
+    ADZUNA_APP_KEY: optionalNonEmpty,
+    ADZUNA_DEFAULT_COUNTRY: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .refine(
+        (val) => SUPPORTED_COUNTRY_CODES.includes(val),
+        `ADZUNA_DEFAULT_COUNTRY must be a supported 2-letter country code (${SUPPORTED_COUNTRY_CODES.join(', ')})`,
+      )
+      .default(JOB_DEFAULT_COUNTRY),
+    ADZUNA_TIMEOUT_MS: z.coerce
+      .number({
+        invalid_type_error: 'ADZUNA_TIMEOUT_MS must be a valid number',
+      })
+      .int('ADZUNA_TIMEOUT_MS must be an integer')
+      .min(1000, 'ADZUNA_TIMEOUT_MS must be at least 1000ms')
+      .max(60000, 'ADZUNA_TIMEOUT_MS cannot exceed 60000ms')
+      .default(10000),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && data.EMAIL_PROVIDER !== 'brevo') {
@@ -144,6 +164,20 @@ const envSchema = z
           message: 'GEMINI_API_KEY is required in production',
         });
       }
+      if (!data.ADZUNA_APP_ID) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['ADZUNA_APP_ID'],
+          message: 'ADZUNA_APP_ID is required in production',
+        });
+      }
+      if (!data.ADZUNA_APP_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['ADZUNA_APP_KEY'],
+          message: 'ADZUNA_APP_KEY is required in production',
+        });
+      }
     }
   });
 
@@ -171,6 +205,9 @@ export function parseEnv(rawEnv = process.env) {
         result.data.CLOUDINARY_API_SECRET,
     ),
     isGeminiConfigured: Boolean(result.data.GEMINI_API_KEY),
+    isAdzunaConfigured: Boolean(
+      result.data.ADZUNA_APP_ID && result.data.ADZUNA_APP_KEY,
+    ),
   });
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  Briefcase,
   Compass,
   FileText,
   FolderKanban,
@@ -8,7 +9,9 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { formatJobSalary } from '../api/jobs';
 import { discoverMatchesApi } from '../api/matches';
+import { FitRing } from '../components/jobs/FitRing';
 import { CompletenessCard } from '../components/profile';
 import {
   Avatar,
@@ -27,6 +30,7 @@ import {
 } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 import { useConnectionStore } from '../store/connectionStore';
+import { useJobStore } from '../store/jobStore';
 import { useProfileStore } from '../store/profileStore';
 import { useProjectStore } from '../store/projectStore';
 import { useResumeStore } from '../store/resumeStore';
@@ -53,6 +57,9 @@ export default function DashboardPage() {
   const primarySummaryStatus = useResumeStore((s) => s.primarySummaryStatus);
   const fetchPrimarySummary = useResumeStore((s) => s.fetchPrimarySummary);
 
+  const dashboardSuggested = useJobStore((s) => s.dashboardSuggested);
+  const fetchDashboardSuggested = useJobStore((s) => s.fetchDashboardSuggested);
+
   const [topPeers, setTopPeers] = useState([]);
   const [peersNeedsProfile, setPeersNeedsProfile] = useState(false);
   const [peersLoading, setPeersLoading] = useState(true);
@@ -63,6 +70,7 @@ export default function DashboardPage() {
     fetchCounts().catch(() => {});
     fetchMyTasks().catch(() => {});
     fetchPrimarySummary().catch(() => {});
+    fetchDashboardSuggested().catch(() => {});
 
     let cancelled = false;
     discoverMatchesApi({ type: 'peer', limit: 3, insights: false })
@@ -83,7 +91,14 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [fetchProfile, fetchContinueLearning, fetchCounts, fetchMyTasks, fetchPrimarySummary]);
+  }, [
+    fetchProfile,
+    fetchContinueLearning,
+    fetchCounts,
+    fetchMyTasks,
+    fetchPrimarySummary,
+    fetchDashboardSuggested,
+  ]);
 
   const greeting = user?.name
     ? `Welcome, ${user.name}`
@@ -454,6 +469,72 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      {dashboardSuggested.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Briefcase className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                <CardTitle>Jobs for you</CardTitle>
+              </div>
+              <Link
+                to="/jobs"
+                className="text-sm font-medium text-accent-text hover:underline inline-flex items-center gap-1"
+              >
+                <span>Browse jobs</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent className="pb-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {dashboardSuggested.slice(0, 3).map((job) => {
+                const salaryText = formatJobSalary(job);
+                return (
+                  <div
+                    key={job.id || job.externalId}
+                    className="rounded-md border border-border bg-surface-raised p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          to="/jobs?tab=for-you"
+                          className="text-sm font-semibold text-foreground hover:text-accent-text line-clamp-2 block"
+                        >
+                          {job.title}
+                        </Link>
+                        <p className="text-xs text-muted truncate mt-0.5">
+                          {[job.company, job.location].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <FitRing
+                        score={job.fit?.score}
+                        confidence={job.fit?.confidence}
+                        size={42}
+                        showLabel={false}
+                      />
+                    </div>
+
+                    {salaryText && (
+                      <p className="text-xs font-mono tabular-nums text-muted">
+                        {salaryText}
+                      </p>
+                    )}
+
+                    <Link
+                      to="/jobs?tab=for-you"
+                      className="text-xs font-medium text-accent-text hover:underline self-start"
+                    >
+                      View fit &amp; gaps
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

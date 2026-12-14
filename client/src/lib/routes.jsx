@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import {
   Award,
+  FileText,
   FolderKanban,
   LayoutDashboard,
   Map,
@@ -22,6 +23,8 @@ const NetworkPage = lazy(() => import('../pages/NetworkPage'));
 const ChatPage = lazy(() => import('../pages/ChatPage'));
 const ProjectsPage = lazy(() => import('../pages/ProjectsPage'));
 const ProjectDetailPage = lazy(() => import('../pages/ProjectDetailPage'));
+const ResumePage = lazy(() => import('../pages/ResumePage'));
+const ResumeAnalysisPage = lazy(() => import('../pages/ResumeAnalysisPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
 const UnsubscribePage = lazy(() => import('../pages/UnsubscribePage'));
 const TermsPage = lazy(() => import('../pages/TermsPage'));
@@ -188,6 +191,26 @@ export const routeRegistry = [
   {
     path: '/projects/:id',
     element: ProjectDetailPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/resume',
+    element: ResumePage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: {
+      label: 'Resume',
+      icon: FileText,
+      enabled: true,
+    },
+  },
+  {
+    path: '/resume/:id',
+    element: ResumeAnalysisPage,
     layout: 'app',
     guard: 'protected',
     enabled: true,

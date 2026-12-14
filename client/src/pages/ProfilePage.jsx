@@ -43,6 +43,7 @@ import {
 } from '../features/profile/profileSchemas';
 import { useAuthStore } from '../store/authStore';
 import { useProfileStore } from '../store/profileStore';
+import { useResumeStore } from '../store/resumeStore';
 import { useToastStore } from '../store/toastStore';
 
 const FALLBACK_TIMEZONES = [
@@ -191,6 +192,8 @@ export default function ProfilePage() {
   const switchRole = useProfileStore((s) => s.switchRole);
   const uploadAvatar = useProfileStore((s) => s.uploadAvatar);
   const removeAvatar = useProfileStore((s) => s.removeAvatar);
+  const primarySummary = useResumeStore((s) => s.primarySummary);
+  const fetchPrimarySummary = useResumeStore((s) => s.fetchPrimarySummary);
 
   const addToast = useToastStore((s) => s.addToast);
 
@@ -228,7 +231,8 @@ export default function ProfilePage() {
 
   useEffect(() => {
     fetchProfile().catch(() => {});
-  }, [fetchProfile]);
+    fetchPrimarySummary().catch(() => {});
+  }, [fetchProfile, fetchPrimarySummary]);
 
   const serverDraft = useMemo(() => {
     if (!profile || !user) return null;
@@ -799,10 +803,24 @@ export default function ProfilePage() {
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader>
-              <CardTitle>Technical & professional skills</CardTitle>
-              <CardDescription>
-                Add up to 25 skills and choose your self-assessed level. Verified badges come exclusively from skill assessments.
-              </CardDescription>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <CardTitle>Technical & professional skills</CardTitle>
+                  <CardDescription>
+                    Add up to 25 skills and choose your self-assessed level. Verified badges come exclusively from skill assessments.
+                  </CardDescription>
+                </div>
+                {primarySummary?.hasResume &&
+                  primarySummary?.analyzedAt &&
+                  primarySummary?.resumeId && (
+                    <Link
+                      to={`/resume/${primarySummary.resumeId}`}
+                      className="text-xs font-medium text-accent-text hover:underline shrink-0"
+                    >
+                      Import skills from your resume
+                    </Link>
+                  )}
+              </div>
             </CardHeader>
             <CardContent className="pb-6">
               <SkillEditor

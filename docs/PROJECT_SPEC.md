@@ -15,7 +15,8 @@
 - **Module 7 (Real-time direct messaging and study rooms via Socket.io):** Done
 - **Module 8 (Notifications: in-app center, email preferences, DM reminders, unsubscribe):** Done
 - **Module 9 (Team projects, Kanban boards, invitations/requests, linked chat room sync):** Done
-- **Modules 10–15:** Pending
+- **Module 10 (Resume upload, text extraction, deterministic ATS checks, AI analysis, and skill import):** Done
+- **Modules 11–15:** Pending
 
 ---
 
@@ -33,12 +34,12 @@
 ## Locked Stack
 
 - **Client:** React 18 + Vite, TailwindCSS, React Router v6 (lazy-loaded routes), Zustand, Axios, `lucide-react`, `zod`, `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` (Kanban board drag-and-drop)
-- **Server:** Node.js 20+, Express 4.x (pinned to 4.x, do NOT upgrade to 5.x), Mongoose, Socket.io (added in Module 7), Zod for validation, `pino` + `pino-http` for logging, `bcryptjs`, `jsonwebtoken`, `cloudinary`, `multer`
+- **Server:** Node.js 20+, Express 4.x (pinned to 4.x, do NOT upgrade to 5.x), Mongoose, Socket.io (added in Module 7), Zod for validation, `pino` + `pino-http` for logging, `bcryptjs`, `jsonwebtoken`, `cloudinary`, `multer`, `pdf-parse`, `mammoth`, `file-type`
 - **Database:** MongoDB Atlas
 - **Auth:** Custom JWT + `bcryptjs` (Module 2)
 - **Email:** Brevo transactional HTTP API (Module 2)
 - **AI:** Google Gemini API, server-side only
-- **Files:** Cloudinary (`skillsync/avatars`, 512x512 face-crop, 2 MB max JPEG/PNG/WebP verified by magic bytes)
+- **Files:** Cloudinary (`skillsync/avatars`, 512x512 face-crop, 2 MB max JPEG/PNG/WebP verified by magic bytes; `skillsync/resumes`, authenticated raw private PDF/DOCX up to 5 MB verified by `file-type` magic bytes, accessed via 5-minute signed download URLs)
 - **Jobs Data:** Adzuna API
 - **Deploy:** Vercel (client), Render (server), Atlas (db)
 
@@ -235,6 +236,25 @@
 
 ---
 
+## Resume Upload, ATS Checks & AI Analysis (Module 10)
+
+- **No New Environment Variables:** Reuses existing Cloudinary (`CLOUDINARY_*`) and Gemini (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS`) environment variables.
+- **Privacy & Storage Model:**
+  - Raw resume files are stored on Cloudinary as `resource_type: 'raw'`, `type: 'authenticated'` under `skillsync/resumes/<32-hex>.<ext>` with no permanent public URL stored or exposed; downloads use short-lived server-generated signed URLs (`300s` TTL via `private_download_url`).
+  - Extracted resume text is **never** stored in MongoDB (`Resume` stores only SHA-256 `textHash` and `textLength`). When analyzing, the server fetches the authenticated file into memory, extracts text, runs deterministic checks, scrubs PII (`[EMAIL]`, `[PHONE]`, `[URL]`, `[ADDRESS]`) via regex, wraps truncated text (`<= 18,000` chars) in `<resume_text>...</resume_text>` delimiters treated strictly as untrusted data, and sends zero account PII (`name`, `email`, `userId`) to Gemini.
+- **Data Models (Foundation for Module 11 Job Matching):**
+  - `Resume` (`server/src/models/Resume.js`): `user`, `label` (max 80), `file` (`{ publicId, url: '', originalName, mimeType, sizeBytes, pageCount }`), `textHash` (SHA-256 of normalized extracted text), `textLength`, `isPrimary` (partial unique `{ user: 1 }` where `isPrimary === true`), `status` (`uploaded | analyzing | analyzed | failed`), `failureCode`, `analysisVersion`, `reanalysisTimestamps`, timestamps. Indexes: `{ user: 1, createdAt: -1 }`, `{ user: 1, textHash: 1 }`.
+  - `ResumeAnalysis` (`server/src/models/ResumeAnalysis.js`): `resume` (unique ref `Resume`), `user`, `model`, `promptVersion`, `summary` (max 400), `experienceLevel` (`student | entry | mid | senior`), `yearsOfExperience` (`0–50` or `null`), `detectedSkills` (max 40 `{ name, key, category: 'technical' | 'tool' | 'soft' | 'language', evidence (<= 12 words), confidence: 'low' | 'medium' | 'high' }`), `strengths` (max 6), `gaps` (max 6), `suggestedRoles` (max 6 `{ title, fitReason }`), `improvementTips` (max 8 `{ section, tip, priority }`), `atsChecks` (`{ hasContactInfo, hasSkillsSection, hasEducation, hasExperienceOrProjects, lengthAssessment: 'too_short' | 'good' | 'too_long', hasQuantifiedAchievements }`), `importedSkillKeys`, `createdAt`, `updatedAt`. Index: `{ user: 1, createdAt: -1 }`.
+- **Validation, Parsing, Limits & Failure Safety (`server/src/config/resumes.js`, `server/src/services/resume/`):**
+  - Accepts PDF and DOCX only (legacy `.doc` rejected), max `5 MB`, verified by `file-type` magic bytes, max `3` resumes per user (`409 RESUME_LIMIT_REACHED`), duplicate `textHash` per user (`409 DUPLICATE_RESUME`).
+  - Text extraction via `pdf-parse` v2 (`PDFParse` with `isEvalSupported: false`, max `10` PDF pages) and `mammoth`, `20s` parse timeout (`422 PARSE_TIMEOUT`), enforces `200..30,000` normalized characters (`422 TEXT_TOO_SHORT` noting OCR is unsupported; `422 FILE_TOO_LONG`).
+  - Upload rate limits: `5/hour/user` and `15/day/user`. Analysis: atomic `analyzing` claim (`409 ANALYSIS_IN_PROGRESS`), `5/day` per-resume re-analysis cap, `60s` total analysis timeout, `isResume: false` -> `422 NOT_A_RESUME` (no retry), invalid AI JSON -> 1 automatic retry before `503 AI_UNAVAILABLE`, and guaranteed `finally` transition out of `analyzing` to `analyzed` or `failed`.
+  - Skill import (`POST /api/resumes/:id/import-skills`): restricts to `detectedSkills` keys of that analysis (`<= 15` per request), defaults new skills to `beginner` (or requested `beginner | intermediate | advanced`), **never** sets `verified: true`, skips already-present profile skills (preserving existing `verified: true`), and enforces the `25`-skill profile limit (`422 PROFILE_SKILL_CAP`).
+- **Endpoints (`/api/resumes`, all protected + email-verified, owner-only `404`):**
+  - `GET /api/resumes`, `POST /api/resumes`, `GET /api/resumes/primary-summary`, `GET /api/resumes/:id`, `PATCH /api/resumes/:id`, `DELETE /api/resumes/:id`, `POST /api/resumes/:id/analyze`, `GET /api/resumes/:id/download-url`, `POST /api/resumes/:id/import-skills`.
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -278,7 +298,7 @@
 7. **Module 7:** Real-time chat (DM + study rooms) _(Done)_
 8. **Module 8:** Notifications (in-app + email) _(Done)_
 9. **Module 9:** Projects + Kanban _(Done)_
-10. **Module 10:** Resume upload + AI analysis
+10. **Module 10:** Resume upload + AI analysis _(Done)_
 11. **Module 11:** Jobs (Adzuna, AI fit score, skill gap)
 12. **Module 12:** Applications tracker + mentor-posted opportunities
 13. **Module 13:** Mentor sessions

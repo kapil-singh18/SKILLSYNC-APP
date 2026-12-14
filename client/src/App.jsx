@@ -17,6 +17,7 @@ import { useAuthStore } from './store/authStore';
 import { useChatStore } from './store/chatStore';
 import { useNotificationStore } from './store/notificationStore';
 import { useProjectStore } from './store/projectStore';
+import { useResumeStore } from './store/resumeStore';
 import { useToastStore } from './store/toastStore';
 
 function withLayout(layout, element) {
@@ -57,6 +58,7 @@ function AuthSessionBridge() {
       useChatStore.getState().resetChatState();
       useNotificationStore.getState().resetNotificationState();
       useProjectStore.getState().resetProjectState();
+      useResumeStore.getState().resetResumeState();
       logout();
       if (hadToken) {
         addToast({

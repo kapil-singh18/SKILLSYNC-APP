@@ -17,6 +17,7 @@ import { useMatchStore } from '../../store/matchStore';
 import { useNotificationStore } from '../../store/notificationStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useProjectStore } from '../../store/projectStore';
+import { useResumeStore } from '../../store/resumeStore';
 import { useRoadmapStore } from '../../store/roadmapStore';
 import { useToastStore } from '../../store/toastStore';
 import { useUiStore } from '../../store/uiStore';
@@ -118,6 +119,7 @@ export function AppLayout({ children }) {
   const logout = useAuthStore((s) => s.logout);
   const resetProfileState = useProfileStore((s) => s.resetProfileState);
   const resetProjectState = useProjectStore((s) => s.resetProjectState);
+  const resetResumeState = useResumeStore((s) => s.resetResumeState);
   const resetAssessmentState = useAssessmentStore((s) => s.resetAssessmentState);
   const resetRoadmapState = useRoadmapStore((s) => s.resetRoadmapState);
   const resetMatchState = useMatchStore((s) => s.resetMatchState);
@@ -166,6 +168,7 @@ export function AppLayout({ children }) {
         lastFocusRefreshAt = 0;
         resetProfileState();
         resetProjectState();
+        resetResumeState();
         resetAssessmentState();
         resetRoadmapState();
         resetMatchState();
@@ -210,6 +213,7 @@ export function AppLayout({ children }) {
     teardownNotificationRealtime,
     resetProfileState,
     resetProjectState,
+    resetResumeState,
     resetAssessmentState,
     resetRoadmapState,
     resetMatchState,
@@ -225,6 +229,7 @@ export function AppLayout({ children }) {
     lastFocusRefreshAt = 0;
     resetProfileState();
     resetProjectState();
+    resetResumeState();
     resetAssessmentState();
     resetRoadmapState();
     resetMatchState();

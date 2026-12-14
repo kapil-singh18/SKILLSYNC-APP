@@ -357,4 +357,63 @@ export function createCountPollLimiter(maxRequests = 120) {
   });
 }
 
+export function createResumeUploadHourlyLimiter(maxRequests = 5) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message:
+            'Hourly resume upload limit reached (5 per hour). Please try again later.',
+        },
+      });
+    },
+  });
+}
+
+export function createResumeUploadDailyLimiter(maxRequests = 15) {
+  return rateLimit({
+    windowMs: 24 * 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message:
+            'Daily resume upload limit reached (15 per day). Please try again tomorrow.',
+        },
+      });
+    },
+  });
+}
+
+export function createResumeReadLimiter(maxRequests = 120) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many resume requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

@@ -154,6 +154,11 @@ export default function RoadmapsPage() {
   const initialTab = VALID_TABS.has(searchParams.get('tab'))
     ? searchParams.get('tab')
     : 'active';
+  const rawGoalParam = searchParams.get('goal') || '';
+  const initialGoalPrefill = rawGoalParam
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, 120);
 
   const profile = useProfileStore((s) => s.profile);
   const fetchProfile = useProfileStore((s) => s.fetchProfile);
@@ -174,9 +179,9 @@ export default function RoadmapsPage() {
   const resetGeneration = useRoadmapStore((s) => s.resetGeneration);
 
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(() => Boolean(initialGoalPrefill));
 
-  const [goal, setGoal] = useState('');
+  const [goal, setGoal] = useState(() => initialGoalPrefill);
   const [startingLevel, setStartingLevel] = useState('beginner');
   const [levelTouched, setLevelTouched] = useState(false);
   const [weeklyHours, setWeeklyHours] = useState('6');
@@ -217,6 +222,11 @@ export default function RoadmapsPage() {
     if (generationStatus === 'generating') return;
     setCreateOpen(false);
     resetGeneration();
+    if (searchParams.has('goal')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('goal');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const handleGoalChange = (nextGoal) => {
@@ -616,7 +626,7 @@ export default function RoadmapsPage() {
               type="submit"
               variant="primary"
               loading={isGenerating}
-              disabled={isGenerating}
+              disabled={isGenerating || activeLimitReached}
             >
               <span>Generate roadmap</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />

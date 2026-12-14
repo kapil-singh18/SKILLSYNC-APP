@@ -136,6 +136,14 @@ export const useProfileStore = create((set) => ({
     }
   },
 
+  syncProfileData: ({ profile, completeness }) => {
+    set((state) => ({
+      profile: profile ?? state.profile,
+      completeness: completeness ?? state.completeness,
+      status: profile ? 'ready' : state.status,
+    }));
+  },
+
   resetProfileState: () => {
     set({
       profile: null,

@@ -26,6 +26,10 @@ export function createApp({
   projectDailyRateLimitMax,
   generalRateLimitMax,
   countPollRateLimitMax,
+  resumeUploadHourlyRateLimitMax,
+  resumeUploadDailyRateLimitMax,
+  resumeParseOptions,
+  resumeAnalysisTimeoutMs,
   requestLoggerMiddleware,
 } = {}) {
   const app = express();
@@ -72,6 +76,10 @@ export function createApp({
       unsubscribeRateLimitMax,
       projectDailyRateLimitMax,
       countPollRateLimitMax,
+      resumeUploadHourlyRateLimitMax,
+      resumeUploadDailyRateLimitMax,
+      resumeParseOptions,
+      resumeAnalysisTimeoutMs,
     }),
   );
 

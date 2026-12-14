@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Compass, FolderKanban, UserPlus, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  Compass,
+  FileText,
+  FolderKanban,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { discoverMatchesApi } from '../api/matches';
 import { CompletenessCard } from '../components/profile';
@@ -22,6 +29,7 @@ import { useAuthStore } from '../store/authStore';
 import { useConnectionStore } from '../store/connectionStore';
 import { useProfileStore } from '../store/profileStore';
 import { useProjectStore } from '../store/projectStore';
+import { useResumeStore } from '../store/resumeStore';
 import { useRoadmapStore } from '../store/roadmapStore';
 
 export default function DashboardPage() {
@@ -41,6 +49,10 @@ export default function DashboardPage() {
   const myTasksStatus = useProjectStore((s) => s.myTasksStatus);
   const fetchMyTasks = useProjectStore((s) => s.fetchMyTasks);
 
+  const primarySummary = useResumeStore((s) => s.primarySummary);
+  const primarySummaryStatus = useResumeStore((s) => s.primarySummaryStatus);
+  const fetchPrimarySummary = useResumeStore((s) => s.fetchPrimarySummary);
+
   const [topPeers, setTopPeers] = useState([]);
   const [peersNeedsProfile, setPeersNeedsProfile] = useState(false);
   const [peersLoading, setPeersLoading] = useState(true);
@@ -50,6 +62,7 @@ export default function DashboardPage() {
     fetchContinueLearning().catch(() => {});
     fetchCounts().catch(() => {});
     fetchMyTasks().catch(() => {});
+    fetchPrimarySummary().catch(() => {});
 
     let cancelled = false;
     discoverMatchesApi({ type: 'peer', limit: 3, insights: false })
@@ -70,7 +83,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [fetchProfile, fetchContinueLearning, fetchCounts, fetchMyTasks]);
+  }, [fetchProfile, fetchContinueLearning, fetchCounts, fetchMyTasks, fetchPrimarySummary]);
 
   const greeting = user?.name
     ? `Welcome, ${user.name}`
@@ -195,6 +208,94 @@ export default function DashboardPage() {
           }
         />
       )}
+
+      {primarySummaryStatus === 'loading' && !primarySummary ? (
+        <Card>
+          <CardContent className="py-5 flex flex-col gap-3">
+            <Skeleton className="h-5 w-40" />
+            <SkeletonText lines={2} />
+          </CardContent>
+        </Card>
+      ) : primarySummary && !primarySummary.hasResume ? (
+        <Card>
+          <CardContent className="py-5 px-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-full bg-accent-subtle text-accent-text flex items-center justify-center shrink-0">
+                <FileText className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-display text-base font-semibold text-foreground">
+                  Upload your resume
+                </h2>
+                <p className="text-sm text-muted">
+                  Extract your skills, get structured AI feedback, and run ATS formatting checks.
+                </p>
+              </div>
+            </div>
+            <Link to="/resume" className="shrink-0">
+              <Button type="button" variant="secondary" size="sm">
+                <span>Upload resume</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      ) : primarySummary?.hasResume ? (
+        <Card>
+          <CardContent className="py-5 px-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-full bg-accent-subtle text-accent-text flex items-center justify-center shrink-0">
+                <FileText className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-base font-semibold text-foreground truncate">
+                    {primarySummary.label || 'Primary resume'}
+                  </h2>
+                  {primarySummary.experienceLevel ? (
+                    <Badge variant="accent" className="capitalize">
+                      {primarySummary.experienceLevel} level
+                    </Badge>
+                  ) : (
+                    <Badge variant="neutral" className="capitalize">
+                      {primarySummary.status || 'uploaded'}
+                    </Badge>
+                  )}
+                </div>
+                {Array.isArray(primarySummary.topSkills) &&
+                primarySummary.topSkills.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {primarySummary.topSkills.slice(0, 3).map((skill) => (
+                      <Badge key={skill.key} variant="neutral">
+                        {skill.name}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted">
+                    Analyze your primary resume to view detected skills and improvement tips.
+                  </p>
+                )}
+              </div>
+            </div>
+            <Link
+              to={
+                primarySummary.analyzedAt && primarySummary.resumeId
+                  ? `/resume/${primarySummary.resumeId}`
+                  : '/resume'
+              }
+              className="shrink-0"
+            >
+              <Button type="button" variant="secondary" size="sm">
+                <span>
+                  {primarySummary.analyzedAt ? 'View analysis' : 'Open resumes'}
+                </span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {myTasksStatus === 'ready' && myTasks.length > 0 && (
         <Card>

@@ -9,6 +9,7 @@ import createMatchingRoutes from './matchingRoutes.js';
 import createNotificationRoutes from './notificationRoutes.js';
 import createProfileRoutes from './profileRoutes.js';
 import createProjectRoutes from './projectRoutes.js';
+import createResumeRoutes from './resumeRoutes.js';
 import createRoadmapRoutes from './roadmapRoutes.js';
 import createSkillRoutes from './skillRoutes.js';
 import createUserRoutes from './userRoutes.js';
@@ -27,6 +28,10 @@ export function createApiRouter({
   unsubscribeRateLimitMax,
   projectDailyRateLimitMax,
   countPollRateLimitMax,
+  resumeUploadHourlyRateLimitMax,
+  resumeUploadDailyRateLimitMax,
+  resumeParseOptions,
+  resumeAnalysisTimeoutMs,
 } = {}) {
   const router = Router();
 
@@ -73,6 +78,17 @@ export function createApiRouter({
   router.use(
     '/projects',
     createProjectRoutes({ projectDailyRateLimitMax }),
+  );
+  router.use(
+    '/resumes',
+    createResumeRoutes({
+      uploadService,
+      geminiClient,
+      resumeUploadHourlyRateLimitMax,
+      resumeUploadDailyRateLimitMax,
+      resumeParseOptions,
+      resumeAnalysisTimeoutMs,
+    }),
   );
 
   return router;

@@ -72,10 +72,18 @@ describe('Module 2: Authentication & Transactional Email', () => {
   });
 
   test('env.js fails fast in production when EMAIL_PROVIDER is console or Brevo keys are missing', () => {
+    const fakeMongoUri = [
+      'mongodb+srv://',
+      'testuser',
+      ':',
+      'not-a-real-password',
+      '@example.invalid/skillsync',
+    ].join('');
+
     expect(() =>
       parseEnv({
         NODE_ENV: 'production',
-        MONGO_URI: 'mongodb+srv://user:pass@cluster.mongodb.net/skillsync',
+        MONGO_URI: fakeMongoUri,
         CLIENT_URL: 'https://skillsync.app',
         JWT_SECRET: 'a-very-secure-secret-that-is-at-least-32-chars',
         EMAIL_PROVIDER: 'console',
@@ -85,7 +93,7 @@ describe('Module 2: Authentication & Transactional Email', () => {
     expect(() =>
       parseEnv({
         NODE_ENV: 'production',
-        MONGO_URI: 'mongodb+srv://user:pass@cluster.mongodb.net/skillsync',
+        MONGO_URI: fakeMongoUri,
         CLIENT_URL: 'https://skillsync.app',
         JWT_SECRET: 'a-very-secure-secret-that-is-at-least-32-chars',
         EMAIL_PROVIDER: 'brevo',

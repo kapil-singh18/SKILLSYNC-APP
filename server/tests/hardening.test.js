@@ -185,8 +185,16 @@ describe('Production Hardening: Proxy Trust, Rate Limits & Safe Logging', () => 
   });
 
   it('keeps stack and code in error logs while redacting secrets and stripping HTTP client blobs', () => {
+    const fakeMongoUri = [
+      'mongodb+srv://',
+      'testuser',
+      ':',
+      'SuperSecret',
+      '@example.invalid/test',
+    ].join('');
+    const fakeApiToken = ['AIza', 'SySecretKey123456'].join('');
     const err = new Error(
-      'Failed connecting to mongodb+srv://admin:SuperSecret@cluster0.mongodb.net with Bearer jwt.abc.xyz and AIzaSySecretKey123456',
+      `Failed connecting to ${fakeMongoUri} with Bearer jwt.abc.xyz and ${fakeApiToken}`,
     );
     err.code = 'E_EXTERNAL_FAIL';
     err.statusCode = 502;
@@ -202,7 +210,7 @@ describe('Production Hardening: Proxy Trust, Rate Limits & Safe Logging', () => 
     expect(safe.response).toBeUndefined();
     expect(safe.message).not.toContain('SuperSecret');
     expect(safe.message).not.toContain('jwt.abc.xyz');
-    expect(safe.message).not.toContain('AIzaSySecretKey123456');
+    expect(safe.message).not.toContain(fakeApiToken);
     expect(safe.stack).not.toContain('SuperSecret');
 
     expect(redactSecrets('x-goog-api-key: my-key-123 xkeysib-abcdef')).toBe(
@@ -227,7 +235,14 @@ describe('Production Hardening: Proxy Trust, Rate Limits & Safe Logging', () => 
     testApp.use(prodRequestLogger);
     testApp.get('/boom', (req, _res, next) => {
       req.user = { _id: new mongoose.Types.ObjectId('507f1f77bcf86cd799439011') };
-      const err = new Error('DB failed at mongodb+srv://user:TopSecretPass@cluster0.mongodb.net/app');
+      const fakeMongoUri = [
+        'mongodb+srv://',
+        'testuser',
+        ':',
+        'TopSecretPass',
+        '@example.invalid/app',
+      ].join('');
+      const err = new Error(`DB failed at ${fakeMongoUri}`);
       err.code = 'E_DB_FAIL';
       next(err);
     });

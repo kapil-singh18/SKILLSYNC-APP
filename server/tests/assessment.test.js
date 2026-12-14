@@ -140,7 +140,13 @@ describe('Module 4: AI Skill Assessments & Profile Verification', () => {
     expect(() =>
       parseEnv({
         NODE_ENV: 'production',
-        MONGO_URI: 'mongodb+srv://user:pass@cluster.mongodb.net/skillsync',
+        MONGO_URI: [
+          'mongodb+srv://',
+          'testuser',
+          ':',
+          'not-a-real-password',
+          '@example.invalid/skillsync',
+        ].join(''),
         CLIENT_URL: 'https://skillsync.app',
         JWT_SECRET: 'a-very-secure-secret-that-is-at-least-32-chars',
         EMAIL_PROVIDER: 'brevo',

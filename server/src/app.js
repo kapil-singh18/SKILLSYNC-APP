@@ -33,6 +33,9 @@ export function createApp({
   resumeAnalysisTimeoutMs,
   jobSearchRateLimitMax,
   jobDailyQuotaLimit,
+  opportunityReadRateLimitMax,
+  opportunityWriteRateLimitMax,
+  applicationWriteRateLimitMax,
   requestLoggerMiddleware,
 } = {}) {
   const app = express();
@@ -86,6 +89,9 @@ export function createApp({
       resumeAnalysisTimeoutMs,
       jobSearchRateLimitMax,
       jobDailyQuotaLimit,
+      opportunityReadRateLimitMax,
+      opportunityWriteRateLimitMax,
+      applicationWriteRateLimitMax,
     }),
   );
 

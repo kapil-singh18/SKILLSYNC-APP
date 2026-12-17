@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getEnabledAppNavRoutes } from '../../lib/routes';
+import { useApplicationStore } from '../../store/applicationStore';
 import { useAssessmentStore } from '../../store/assessmentStore';
 import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
@@ -16,6 +17,7 @@ import { useConnectionStore } from '../../store/connectionStore';
 import { useJobStore } from '../../store/jobStore';
 import { useMatchStore } from '../../store/matchStore';
 import { useNotificationStore } from '../../store/notificationStore';
+import { useOpportunityStore } from '../../store/opportunityStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useProjectStore } from '../../store/projectStore';
 import { useResumeStore } from '../../store/resumeStore';
@@ -127,6 +129,12 @@ export function AppLayout({ children }) {
   const resetConnectionState = useConnectionStore((s) => s.resetConnectionState);
   const resetChatState = useChatStore((s) => s.resetChatState);
   const resetJobState = useJobStore((s) => s.resetJobState);
+  const resetOpportunityState = useOpportunityStore(
+    (s) => s.resetOpportunityState,
+  );
+  const resetApplicationState = useApplicationStore(
+    (s) => s.resetApplicationState,
+  );
   const resetNotificationState = useNotificationStore(
     (s) => s.resetNotificationState,
   );
@@ -177,6 +185,8 @@ export function AppLayout({ children }) {
         resetConnectionState();
         resetChatState();
         resetJobState();
+        resetOpportunityState();
+        resetApplicationState();
         resetNotificationState();
         logout();
         addToast({
@@ -223,6 +233,8 @@ export function AppLayout({ children }) {
     resetConnectionState,
     resetChatState,
     resetJobState,
+    resetOpportunityState,
+    resetApplicationState,
     resetNotificationState,
     logout,
     addToast,
@@ -240,6 +252,8 @@ export function AppLayout({ children }) {
     resetConnectionState();
     resetChatState();
     resetJobState();
+    resetOpportunityState();
+    resetApplicationState();
     resetNotificationState();
     logout();
     navigate('/', { replace: true });

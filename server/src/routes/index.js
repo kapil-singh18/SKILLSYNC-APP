@@ -8,6 +8,8 @@ import createHealthRoutes from './healthRoutes.js';
 import createJobRoutes from './jobRoutes.js';
 import createMatchingRoutes from './matchingRoutes.js';
 import createNotificationRoutes from './notificationRoutes.js';
+import createOpportunityRoutes from './opportunityRoutes.js';
+import createApplicationRoutes from './applicationRoutes.js';
 import createProfileRoutes from './profileRoutes.js';
 import createProjectRoutes from './projectRoutes.js';
 import createResumeRoutes from './resumeRoutes.js';
@@ -36,6 +38,9 @@ export function createApiRouter({
   resumeAnalysisTimeoutMs,
   jobSearchRateLimitMax,
   jobDailyQuotaLimit,
+  opportunityReadRateLimitMax,
+  opportunityWriteRateLimitMax,
+  applicationWriteRateLimitMax,
 } = {}) {
   const router = Router();
 
@@ -101,6 +106,23 @@ export function createApiRouter({
       geminiClient,
       jobSearchRateLimitMax,
       jobDailyQuotaLimit,
+    }),
+  );
+  router.use(
+    '/opportunities',
+    createOpportunityRoutes({
+      uploadService,
+      opportunityReadRateLimitMax,
+      opportunityWriteRateLimitMax,
+      applicationWriteRateLimitMax,
+    }),
+  );
+  router.use(
+    '/applications',
+    createApplicationRoutes({
+      uploadService,
+      opportunityReadRateLimitMax,
+      applicationWriteRateLimitMax,
     }),
   );
 

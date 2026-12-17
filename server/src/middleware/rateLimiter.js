@@ -455,4 +455,61 @@ export function createJobReadLimiter(maxRequests = 120) {
   });
 }
 
+export function createOpportunityReadLimiter(maxRequests = 180) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many opportunity requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
+export function createOpportunityWriteLimiter(maxRequests = 30) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many opportunity actions. Please try again later.',
+        },
+      });
+    },
+  });
+}
+
+export function createApplicationWriteLimiter(maxRequests = 60) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many application updates. Please try again later.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

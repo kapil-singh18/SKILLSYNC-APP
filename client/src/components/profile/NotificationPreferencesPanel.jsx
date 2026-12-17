@@ -30,6 +30,13 @@ const CATEGORY_ROWS = [
     hasEmail: true,
   },
   {
+    key: 'applications',
+    label: 'Applications',
+    description: 'New opportunity applicants and application status changes.',
+    hasInApp: true,
+    hasEmail: true,
+  },
+  {
     key: 'messages',
     label: 'Messages',
     description: 'Email reminders when direct messages stay unread for 10+ minutes.',
@@ -57,6 +64,10 @@ function clonePrefs(prefs) {
       learning: {
         inApp: prefs.categories?.learning?.inApp !== false,
         email: Boolean(prefs.categories?.learning?.email),
+      },
+      applications: {
+        inApp: prefs.categories?.applications?.inApp !== false,
+        email: prefs.categories?.applications?.email !== false,
       },
       messages: {
         email: prefs.categories?.messages?.email !== false,

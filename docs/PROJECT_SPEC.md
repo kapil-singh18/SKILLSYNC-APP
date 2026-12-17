@@ -17,7 +17,8 @@
 - **Module 9 (Team projects, Kanban boards, invitations/requests, linked chat room sync):** Done
 - **Module 10 (Resume upload, text extraction, deterministic ATS checks, AI analysis, and skill import):** Done
 - **Module 11 (Live job discovery via Adzuna, deterministic fit scoring, skill gaps, AI fit explanations, and saved jobs):** Done
-- **Modules 12–15:** Pending
+- **Module 12 (Application tracker, mentor-posted opportunities, applicant review, and signed resume access):** Done
+- **Modules 13–15:** Pending
 
 ---
 
@@ -285,6 +286,31 @@
 
 ---
 
+## Application Tracker & Mentor Opportunities (Module 12)
+
+- **No New Environment Variables:** Reuses Module 8 notifications, Module 10 `Resume` / Cloudinary signed download URLs, and Module 11 `SavedJob` / `JobListing` / deterministic `scoreJob`.
+- **Data Models:**
+  - `Opportunity` (`server/src/models/Opportunity.js`): `poster` (verified `mentor`), `title` (5–120), `organization` (max 120), `description` (max 4000 plain text), `type` (`internship | part_time | contract | full_time | project | referral`), `workMode` (`remote | hybrid | onsite`), `location` (required when not `remote`), `requiredSkills` (max 10), `experienceLevel` (`student | entry | mid | senior`), `stipendMin`, `stipendMax`, `currency` (3-letter ISO), `applyDeadline`, `openings` (1–50), `status` (`draft | open | closed | filled | removed`), `applicantCount`, `version` (optimistic edit check), `closedAt`, timestamps.
+  - `Application` (`server/src/models/Application.js`): unified model for `kind: 'tracked' | 'opportunity'`.
+    - `tracked` status pipeline: `saved | applied | interviewing | offer | rejected | withdrawn` (kanban drag/drop or move menu; `appliedAt` stamped first time entering `applied`; duplicate Adzuna `externalId` guarded via partial unique index `{ applicant, 'job.source', 'job.country', 'job.externalId' }`).
+    - `opportunity` status pipeline: `submitted | under_review | shortlisted | interview | offered | rejected | withdrawn` (forward-only poster transitions; `withdrawn` allowed anytime before `offered | rejected | withdrawn`; partial unique index prevents concurrent duplicate active applications per `{ applicant, opportunity }`).
+    - `profileSnapshot` (`{ name, headline, education, skills, links }`): frozen at apply time; never exposes email or private settings.
+    - `posterNotes` (max 1000): private to opportunity poster; stripped from all applicant views, notifications, and email bodies.
+  - `Report` (`server/src/models/Report.js`): `reporter`, `targetType: 'opportunity'`, `targetId`, `reason` (`spam | misleading | inappropriate | other`), `details` (max 300), `status` (`open | reviewed`), unique `{ reporter: 1, targetId: 1 }` and `5`/day cap.
+  - `ResumeAccessLog` (`server/src/models/ResumeAccessLog.js`): audit trail (`application`, `opportunity`, `resume`, `accessedBy`, `accessedAt`) recorded on each 5-minute signed URL download request.
+- **Posting Guards, Quotas & Privacy Rules (`server/src/config/opportunities.js`):**
+  - Only verified mentors with `headline`, `bio`, and `mentor.expertise` can create opportunities (`5` max concurrent `open`, `5`/day creation cap). Text rejects payment/fee keywords (`422 PAYMENT_NOT_ALLOWED`), `> 3` URLs (`422 TOO_MANY_URLS`), and known URL shorteners (`422 SHORTENED_URL_NOT_ALLOWED`).
+  - Only `learner` accounts can apply to open non-expired opportunities from non-blocked, non-self mentors (`15`/day cap, `40` active cap).
+  - Posters see ONLY `profileSnapshot`, `coverNote`, `hasResume`, status/history, and their own `posterNotes`—never applicant `email`, `ResumeAnalysis`, extracted resume text, or other applications.
+  - Resume download URLs (300s Cloudinary signed URLs) are immediately revoked (`403 RESUME_ACCESS_REVOKED`) once an application becomes `withdrawn` or `rejected`.
+- **Notifications (Module 8 Category `applications`):**
+  - Registered types: `opportunity_application_received` (collapses by `opp_app:<opportunityId>`), `application_status_changed` (email-capable, never includes `posterNotes`), `opportunity_closed` (`emailable: false`, in-app only).
+- **Endpoints (all protected + email-verified):**
+  - `/api/opportunities`: `GET /`, `GET /mine`, `POST /`, `GET /:id`, `PATCH /:id`, `PATCH /:id/status`, `POST /:id/report`, `POST /:id/apply`, `GET /:id/applicants`.
+  - `/api/applications`: `GET /summary`, `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id`, `POST /:id/withdraw`, `PATCH /:id/status`, `PATCH /:id/notes`, `GET /:id/resume-url`.
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -330,7 +356,7 @@
 9. **Module 9:** Projects + Kanban _(Done)_
 10. **Module 10:** Resume upload + AI analysis _(Done)_
 11. **Module 11:** Jobs (Adzuna, AI fit score, skill gap) _(Done)_
-12. **Module 12:** Applications tracker + mentor-posted opportunities
+12. **Module 12:** Applications tracker + mentor-posted opportunities _(Done)_
 13. **Module 13:** Mentor sessions
 14. **Module 14:** Global search + admin panel + real dashboard
 15. **Module 15:** Landing polish, hardening, tests, API docs, deployment

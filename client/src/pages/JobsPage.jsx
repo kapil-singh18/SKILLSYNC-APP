@@ -117,6 +117,7 @@ export default function JobsPage() {
   const explainingJobId = useJobStore((s) => s.explainingJobId);
   const explainError = useJobStore((s) => s.explainError);
   const savingIds = useJobStore((s) => s.savingIds);
+  const trackingIds = useJobStore((s) => s.trackingIds);
 
   const searchJobs = useJobStore((s) => s.searchJobs);
   const fetchSuggested = useJobStore((s) => s.fetchSuggested);
@@ -125,6 +126,7 @@ export default function JobsPage() {
   const closeJobDetail = useJobStore((s) => s.closeJobDetail);
   const explainFit = useJobStore((s) => s.explainFit);
   const toggleSaveJob = useJobStore((s) => s.toggleSaveJob);
+  const trackJob = useJobStore((s) => s.trackJob);
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [queryInput, setQueryInput] = useState('');
@@ -204,6 +206,28 @@ export default function JobsPage() {
       addToast({
         variant: 'error',
         title: 'Could not update saved job',
+        description: err.message || 'Please try again.',
+      });
+    }
+  };
+
+  const handleTrackJob = async (job) => {
+    try {
+      const res = await trackJob(job);
+      if (res?.tracked) {
+        addToast({
+          variant: 'success',
+          title: 'Added to application tracker',
+          description: 'Manage this role in Applications → Tracker.',
+        });
+      }
+    } catch (err) {
+      addToast({
+        variant: err.code === 'DUPLICATE_TRACKED_JOB' ? 'info' : 'error',
+        title:
+          err.code === 'DUPLICATE_TRACKED_JOB'
+            ? 'Already in your tracker'
+            : 'Could not track application',
         description: err.message || 'Please try again.',
       });
     }
@@ -312,7 +336,9 @@ export default function JobsPage() {
               job={job}
               onOpenDetail={openJobDetail}
               onToggleSave={handleToggleSave}
+              onTrackJob={handleTrackJob}
               isSaving={Boolean(savingIds[makeJobKey(job)])}
+              isTracking={Boolean(trackingIds[makeJobKey(job)])}
             />
           ))}
         </div>
@@ -435,7 +461,9 @@ export default function JobsPage() {
                   job={job}
                   onOpenDetail={openJobDetail}
                   onToggleSave={handleToggleSave}
+                  onTrackJob={handleTrackJob}
                   isSaving={Boolean(savingIds[makeJobKey(job)])}
+                  isTracking={Boolean(trackingIds[makeJobKey(job)])}
                 />
               ))}
             </div>
@@ -512,7 +540,9 @@ export default function JobsPage() {
               job={job}
               onOpenDetail={openJobDetail}
               onToggleSave={handleToggleSave}
+              onTrackJob={handleTrackJob}
               isSaving={Boolean(savingIds[makeJobKey(job)])}
+              isTracking={Boolean(trackingIds[makeJobKey(job)])}
             />
           ))}
         </div>
@@ -569,8 +599,10 @@ export default function JobsPage() {
         }
         explainError={explainError}
         isSaving={Boolean(savingIds[activeKey])}
+        isTracking={Boolean(trackingIds[activeKey])}
         onClose={closeJobDetail}
         onToggleSave={handleToggleSave}
+        onTrackJob={handleTrackJob}
         onExplainFit={handleExplainFit}
       />
     </div>

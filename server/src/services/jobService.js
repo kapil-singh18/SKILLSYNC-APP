@@ -11,6 +11,7 @@ import {
   JOB_SUGGESTED_MAX_QUERIES,
   SUPPORTED_COUNTRY_CODES,
 } from '../config/jobs.js';
+import Application from '../models/Application.js';
 import JobDailyQuota from '../models/JobDailyQuota.js';
 import JobListing, { buildJobSnapshot } from '../models/JobListing.js';
 import JobPreference from '../models/JobPreference.js';
@@ -188,6 +189,32 @@ export function createJobService({
     return map;
   }
 
+  async function loadTrackedIdMap(userId, items) {
+    if (!Array.isArray(items) || items.length === 0) return new Map();
+    const externalIds = items.map((item) => item.externalId).filter(Boolean);
+    if (externalIds.length === 0) return new Map();
+
+    const trackedDocs = await Application.find({
+      applicant: userId,
+      kind: 'tracked',
+      'job.source': 'adzuna',
+      'job.externalId': { $in: externalIds },
+    })
+      .select('_id job.source job.country job.externalId')
+      .lean();
+
+    const map = new Map();
+    for (const doc of trackedDocs) {
+      if (doc.job?.externalId) {
+        map.set(
+          `${doc.job.source || 'adzuna'}:${doc.job.country}:${doc.job.externalId}`,
+          doc._id.toString(),
+        );
+      }
+    }
+    return map;
+  }
+
   async function reserveDailyQuota() {
     const dateKey = getTodayDateKey();
     const expiresAt = new Date(Date.now() + JOB_DAILY_QUOTA_TTL_MS);
@@ -350,18 +377,29 @@ export function createJobService({
     };
   }
 
-  function enrichJobListings({ docs, user, resumeAnalysis, catalog, savedMap }) {
+  function enrichJobListings({
+    docs,
+    user,
+    resumeAnalysis,
+    catalog,
+    savedMap,
+    trackedMap = new Map(),
+  }) {
     return docs.map((doc) => {
       const json = typeof doc.toSafeJSON === 'function' ? doc.toSafeJSON() : doc;
       const extractedSkills = extractJobSkills(json, catalog);
       const fit = scoreJob(user, resumeAnalysis, json, extractedSkills);
-      const savedId = savedMap.get(buildIdentityKey(json)) || null;
+      const identityKey = buildIdentityKey(json);
+      const savedId = savedMap.get(identityKey) || null;
+      const trackedApplicationId = trackedMap.get(identityKey) || null;
       return {
         ...json,
         extractedSkills,
         fit,
         saved: Boolean(savedId),
         savedId,
+        tracked: Boolean(trackedApplicationId),
+        trackedApplicationId,
       };
     });
   }
@@ -393,13 +431,17 @@ export function createJobService({
       cacheOnly: false,
     });
 
-    const savedMap = await loadSavedIdMap(userId, searchResult.docs);
+    const [savedMap, trackedMap] = await Promise.all([
+      loadSavedIdMap(userId, searchResult.docs),
+      loadTrackedIdMap(userId, searchResult.docs),
+    ]);
     const items = enrichJobListings({
       docs: searchResult.docs,
       user,
       resumeAnalysis,
       catalog,
       savedMap,
+      trackedMap,
     });
 
     const hasMore =
@@ -487,13 +529,17 @@ export function createJobService({
       };
     }
 
-    const savedMap = await loadSavedIdMap(userId, dedupedDocs);
+    const [savedMap, trackedMap] = await Promise.all([
+      loadSavedIdMap(userId, dedupedDocs),
+      loadTrackedIdMap(userId, dedupedDocs),
+    ]);
     const enriched = enrichJobListings({
       docs: dedupedDocs,
       user,
       resumeAnalysis,
       catalog,
       savedMap,
+      trackedMap,
     });
 
     enriched.sort((a, b) => {
@@ -532,19 +578,32 @@ export function createJobService({
       );
     }
 
-    const [{ user, resumeAnalysis, catalog }, savedDoc, cachedInsight] =
-      await Promise.all([
-        loadUserContext(userId),
-        SavedJob.findOne({
-          user: userId,
-          source: listing.source,
-          country: listing.country,
-          externalId: listing.externalId,
-        })
-          .select('_id')
-          .lean(),
-        fitAiService.getCachedExplanation({ userId, job: listing }),
-      ]);
+    const [
+      { user, resumeAnalysis, catalog },
+      savedDoc,
+      trackedDoc,
+      cachedInsight,
+    ] = await Promise.all([
+      loadUserContext(userId),
+      SavedJob.findOne({
+        user: userId,
+        source: listing.source,
+        country: listing.country,
+        externalId: listing.externalId,
+      })
+        .select('_id')
+        .lean(),
+      Application.findOne({
+        applicant: userId,
+        kind: 'tracked',
+        'job.source': listing.source,
+        'job.country': listing.country,
+        'job.externalId': listing.externalId,
+      })
+        .select('_id')
+        .lean(),
+      fitAiService.getCachedExplanation({ userId, job: listing }),
+    ]);
 
     const json = listing.toSafeJSON();
     const extractedSkills = extractJobSkills(json, catalog);
@@ -557,6 +616,8 @@ export function createJobService({
         fit,
         saved: Boolean(savedDoc),
         savedId: savedDoc ? savedDoc._id.toString() : null,
+        tracked: Boolean(trackedDoc),
+        trackedApplicationId: trackedDoc ? trackedDoc._id.toString() : null,
       },
       explanation: cachedInsight?.explanation || null,
       insightSource: cachedInsight?.insightSource || null,
@@ -611,12 +672,16 @@ export function createJobService({
           .limit(safeLimit),
       ]);
 
+    const snapshots = savedDocs.map((d) => d.snapshot).filter(Boolean);
+    const trackedMap = await loadTrackedIdMap(userId, snapshots);
+
     const items = savedDocs.map((savedDoc) => {
       const safe = savedDoc.toSafeJSON();
       const snapshot = safe.snapshot;
       const extractedSkills = extractJobSkills(snapshot, catalog);
       const fit = scoreJob(user, resumeAnalysis, snapshot, extractedSkills);
-      // TODO(Module 12): Hook application tracking status into SavedJob snapshot and job actions.
+      const trackedApplicationId =
+        trackedMap.get(buildIdentityKey(snapshot)) || null;
       return {
         ...snapshot,
         id: safe.jobId || safe.id,
@@ -624,6 +689,8 @@ export function createJobService({
         savedId: safe.id,
         saved: true,
         savedAt: safe.savedAt,
+        tracked: Boolean(trackedApplicationId),
+        trackedApplicationId,
         extractedSkills,
         fit,
       };

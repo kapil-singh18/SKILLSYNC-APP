@@ -56,6 +56,10 @@ export function formatPreferences(doc) {
         inApp: cats.learning?.inApp !== false,
         email: Boolean(cats.learning?.email),
       },
+      applications: {
+        inApp: cats.applications?.inApp !== false,
+        email: cats.applications?.email !== false,
+      },
       messages: {
         email: cats.messages?.email !== false,
       },
@@ -267,7 +271,8 @@ export async function updatePreferences(userId, payload) {
   }
 
   if (payload.categories && typeof payload.categories === 'object') {
-    const { connections, learning, messages, system } = payload.categories;
+    const { connections, learning, applications, messages, system } =
+      payload.categories;
     if (connections && typeof connections === 'object') {
       if (typeof connections.inApp === 'boolean') {
         setFields['categories.connections.inApp'] = connections.inApp;
@@ -282,6 +287,14 @@ export async function updatePreferences(userId, payload) {
       }
       if (typeof learning.email === 'boolean') {
         setFields['categories.learning.email'] = learning.email;
+      }
+    }
+    if (applications && typeof applications === 'object') {
+      if (typeof applications.inApp === 'boolean') {
+        setFields['categories.applications.inApp'] = applications.inApp;
+      }
+      if (typeof applications.email === 'boolean') {
+        setFields['categories.applications.email'] = applications.email;
       }
     }
     if (messages && typeof messages === 'object') {

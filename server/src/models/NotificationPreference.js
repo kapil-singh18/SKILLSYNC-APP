@@ -23,6 +23,10 @@ const notificationPreferenceSchema = new Schema(
         inApp: { type: Boolean, default: true },
         email: { type: Boolean, default: false },
       },
+      applications: {
+        inApp: { type: Boolean, default: true },
+        email: { type: Boolean, default: true },
+      },
       messages: {
         email: { type: Boolean, default: true },
       },

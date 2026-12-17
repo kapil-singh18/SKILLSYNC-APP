@@ -2,6 +2,8 @@ import { lazy } from 'react';
 import {
   Award,
   Briefcase,
+  ClipboardList,
+  Compass,
   FileText,
   FolderKanban,
   LayoutDashboard,
@@ -27,6 +29,10 @@ const ProjectDetailPage = lazy(() => import('../pages/ProjectDetailPage'));
 const ResumePage = lazy(() => import('../pages/ResumePage'));
 const ResumeAnalysisPage = lazy(() => import('../pages/ResumeAnalysisPage'));
 const JobsPage = lazy(() => import('../pages/JobsPage'));
+const OpportunitiesPage = lazy(() => import('../pages/OpportunitiesPage'));
+const OpportunityDetailPage = lazy(() => import('../pages/OpportunityDetailPage'));
+const ManageOpportunityPage = lazy(() => import('../pages/ManageOpportunityPage'));
+const ApplicationsPage = lazy(() => import('../pages/ApplicationsPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
 const UnsubscribePage = lazy(() => import('../pages/UnsubscribePage'));
 const TermsPage = lazy(() => import('../pages/TermsPage'));
@@ -227,6 +233,46 @@ export const routeRegistry = [
     nav: {
       label: 'Jobs',
       icon: Briefcase,
+      enabled: true,
+    },
+  },
+  {
+    path: '/opportunities',
+    element: OpportunitiesPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: {
+      label: 'Opportunities',
+      icon: Compass,
+      enabled: true,
+    },
+  },
+  {
+    path: '/opportunities/manage/:id',
+    element: ManageOpportunityPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/opportunities/:id',
+    element: OpportunityDetailPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/applications',
+    element: ApplicationsPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: {
+      label: 'Applications',
+      icon: ClipboardList,
       enabled: true,
     },
   },

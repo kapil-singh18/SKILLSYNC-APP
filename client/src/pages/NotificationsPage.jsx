@@ -28,6 +28,7 @@ import { useToastStore } from '../store/toastStore';
 const CATEGORY_LABELS = {
   connections: 'Connections',
   learning: 'Learning',
+  applications: 'Applications',
   system: 'System',
 };
 

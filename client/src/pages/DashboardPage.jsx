@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Briefcase,
+  ClipboardList,
   Compass,
   FileText,
   FolderKanban,
@@ -28,6 +29,7 @@ import {
   Skeleton,
   SkeletonText,
 } from '../components/ui';
+import { useApplicationStore } from '../store/applicationStore';
 import { useAuthStore } from '../store/authStore';
 import { useConnectionStore } from '../store/connectionStore';
 import { useJobStore } from '../store/jobStore';
@@ -60,6 +62,9 @@ export default function DashboardPage() {
   const dashboardSuggested = useJobStore((s) => s.dashboardSuggested);
   const fetchDashboardSuggested = useJobStore((s) => s.fetchDashboardSuggested);
 
+  const applicationSummary = useApplicationStore((s) => s.summary);
+  const fetchApplicationSummary = useApplicationStore((s) => s.fetchSummary);
+
   const [topPeers, setTopPeers] = useState([]);
   const [peersNeedsProfile, setPeersNeedsProfile] = useState(false);
   const [peersLoading, setPeersLoading] = useState(true);
@@ -71,6 +76,7 @@ export default function DashboardPage() {
     fetchMyTasks().catch(() => {});
     fetchPrimarySummary().catch(() => {});
     fetchDashboardSuggested().catch(() => {});
+    fetchApplicationSummary().catch(() => {});
 
     let cancelled = false;
     discoverMatchesApi({ type: 'peer', limit: 3, insights: false })
@@ -98,6 +104,7 @@ export default function DashboardPage() {
     fetchMyTasks,
     fetchPrimarySummary,
     fetchDashboardSuggested,
+    fetchApplicationSummary,
   ]);
 
   const greeting = user?.name
@@ -535,6 +542,96 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      {applicationSummary?.hasAnyData && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <ClipboardList className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                <CardTitle>Applications</CardTitle>
+              </div>
+              <Link
+                to="/applications"
+                className="text-sm font-medium text-accent-text hover:underline inline-flex items-center gap-1"
+              >
+                <span>Open tracker</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent className="pb-6">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-md border border-border-subtle bg-surface-raised p-3">
+                <p className="text-xs text-muted">Tracked jobs</p>
+                <p className="text-lg font-mono tabular-nums font-semibold text-foreground mt-0.5">
+                  {applicationSummary.tracked?.total ?? 0}
+                </p>
+              </div>
+              <div className="rounded-md border border-border-subtle bg-surface-raised p-3">
+                <p className="text-xs text-muted">Interviews</p>
+                <p className="text-lg font-mono tabular-nums font-semibold text-foreground mt-0.5">
+                  {(applicationSummary.tracked?.byStatus?.interviewing ?? 0) +
+                    (applicationSummary.opportunity?.byStatus?.interview ?? 0)}
+                </p>
+              </div>
+              <div className="rounded-md border border-border-subtle bg-surface-raised p-3">
+                <p className="text-xs text-muted">Opportunity apps</p>
+                <p className="text-lg font-mono tabular-nums font-semibold text-foreground mt-0.5">
+                  {applicationSummary.opportunity?.total ?? 0}
+                </p>
+              </div>
+              <div className="rounded-md border border-border-subtle bg-surface-raised p-3">
+                <p className="text-xs text-muted">Offers</p>
+                <p className="text-lg font-mono tabular-nums font-semibold text-foreground mt-0.5">
+                  {(applicationSummary.tracked?.byStatus?.offer ?? 0) +
+                    (applicationSummary.opportunity?.byStatus?.offered ?? 0)}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {user?.role === 'mentor' &&
+        applicationSummary?.mentor &&
+        applicationSummary.mentor.openPostsCount > 0 && (
+          <Card variant="raised">
+            <CardContent className="py-5 px-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-10 w-10 rounded-full bg-accent-subtle text-accent-text flex items-center justify-center shrink-0">
+                  <Compass className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">
+                    <span className="font-mono tabular-nums">
+                      {applicationSummary.mentor.newApplicantsCount}
+                    </span>{' '}
+                    new applicant
+                    {applicationSummary.mentor.newApplicantsCount === 1
+                      ? ''
+                      : 's'}{' '}
+                    across{' '}
+                    <span className="font-mono tabular-nums">
+                      {applicationSummary.mentor.openPostsCount}
+                    </span>{' '}
+                    open post
+                    {applicationSummary.mentor.openPostsCount === 1 ? '' : 's'}
+                  </p>
+                  <p className="text-xs text-muted">
+                    Review applicant snapshots and update stages in your posted opportunities.
+                  </p>
+                </div>
+              </div>
+              <Link to="/opportunities?tab=mine" className="shrink-0">
+                <Button type="button" variant="secondary" size="sm">
+                  <span>Review applicants</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        )}
     </div>
   );
 }

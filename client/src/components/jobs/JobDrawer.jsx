@@ -2,7 +2,9 @@ import {
   AlertCircle,
   Award,
   Bookmark,
+  Check,
   CheckCircle2,
+  ClipboardList,
   ExternalLink,
   Map as MapIcon,
   Sparkles,
@@ -25,8 +27,10 @@ export function JobDrawer({
   isExplaining = false,
   explainError = null,
   isSaving = false,
+  isTracking = false,
   onClose,
   onToggleSave,
+  onTrackJob,
   onExplainFit,
 }) {
   const fit = job?.fit || {};
@@ -139,6 +143,26 @@ export function JobDrawer({
               />
               <span>{job.saved ? 'Saved' : 'Save job'}</span>
             </Button>
+
+            {job.tracked ? (
+              <Link to="/applications">
+                <Button type="button" variant="secondary" size="md">
+                  <Check className="h-4 w-4 text-success-foreground" aria-hidden="true" />
+                  <span>Tracked</span>
+                </Button>
+              </Link>
+            ) : (job.savedId || job.jobId || job.id) && onTrackJob ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                loading={isTracking}
+                onClick={() => onTrackJob(job)}
+              >
+                <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                <span>Track this application</span>
+              </Button>
+            ) : null}
           </div>
 
           {liveExpired && (

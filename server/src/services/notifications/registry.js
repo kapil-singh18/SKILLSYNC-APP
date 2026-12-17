@@ -249,3 +249,67 @@ registerNotificationType('project_member_removed', {
   },
   buildLink: () => '/projects',
 });
+
+// --- Module 12 Opportunity & Application Notification Types ---
+
+const APPLICATION_STATUS_DISPLAY = {
+  submitted: 'Submitted',
+  under_review: 'Under review',
+  shortlisted: 'Shortlisted',
+  interview: 'Interview',
+  offered: 'Offered',
+  rejected: 'Not selected',
+  withdrawn: 'Withdrawn',
+};
+
+registerNotificationType('opportunity_application_received', {
+  category: 'applications',
+  emailable: true,
+  buildTitle: ({ count = 1 }) =>
+    count > 1 ? `${count} new applicants` : 'New applicant',
+  buildBody: ({ actorName, data, count = 1 }) => {
+    const title = data?.opportunityTitle || 'your opportunity';
+    if (count > 1) {
+      return `${count} new applicants for "${title}".`;
+    }
+    const who = actorName || 'A learner';
+    return `${who} applied to "${title}".`;
+  },
+  buildLink: ({ data }) =>
+    data?.opportunityId
+      ? `/opportunities/manage/${data.opportunityId}`
+      : '/opportunities?tab=mine',
+  buildEmailSubject: ({ data, count = 1 }) =>
+    count > 1
+      ? `${count} new applicants for "${data?.opportunityTitle || 'your opportunity'}"`
+      : `New applicant for "${data?.opportunityTitle || 'your opportunity'}"`,
+  buildCollapseKey: ({ data }) =>
+    data?.opportunityId ? `opp_app:${data.opportunityId}` : 'opp_app',
+});
+
+registerNotificationType('application_status_changed', {
+  category: 'applications',
+  emailable: true,
+  buildTitle: () => 'Application status updated',
+  buildBody: ({ data }) => {
+    const title = data?.opportunityTitle || 'an opportunity';
+    const label =
+      APPLICATION_STATUS_DISPLAY[data?.status] || data?.status || 'updated';
+    return `Your application for "${title}" moved to ${label}.`;
+  },
+  buildLink: () => '/applications?tab=opportunities',
+  buildEmailSubject: ({ data }) =>
+    `Application update: ${data?.opportunityTitle || 'SkillSync opportunity'}`,
+});
+
+registerNotificationType('opportunity_closed', {
+  category: 'applications',
+  emailable: false,
+  buildTitle: () => 'Opportunity closed',
+  buildBody: ({ data }) => {
+    const title = data?.opportunityTitle || 'An opportunity you applied to';
+    return `"${title}" is no longer accepting applications.`;
+  },
+  buildLink: () => '/applications?tab=opportunities',
+});
+

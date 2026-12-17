@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { create } from 'zustand';
+import { createTrackedApplicationApi } from '../api/applications';
 import {
   explainJobFitApi,
   getJobDetailApi,
@@ -39,6 +40,18 @@ function updateSavedFlags(list, targetKey, saved, savedId) {
   return list.map((item) =>
     makeJobIdentityKey(item) === targetKey
       ? { ...item, saved, savedId: saved ? savedId : null }
+      : item,
+  );
+}
+
+function updateTrackedFlags(list, targetKey, tracked, trackedApplicationId) {
+  return list.map((item) =>
+    makeJobIdentityKey(item) === targetKey
+      ? {
+          ...item,
+          tracked,
+          trackedApplicationId: tracked ? trackedApplicationId : null,
+        }
       : item,
   );
 }
@@ -85,6 +98,7 @@ export const useJobStore = create((set, get) => ({
   explainingJobId: null,
   explainError: null,
   savingIds: {},
+  trackingIds: {},
 
   loadPreferences: async () => {
     const state = get();
@@ -518,6 +532,105 @@ export const useJobStore = create((set, get) => ({
     }
   },
 
+  trackJob: async (job) => {
+    if (!job) return null;
+    const targetKey = makeJobIdentityKey(job);
+    if (get().trackingIds[targetKey] || job.tracked) return null;
+
+    const savedId = job.savedId || null;
+    const liveListingId = job.jobId !== undefined ? job.jobId : job.id;
+    if (!savedId && !liveListingId) {
+      throw new Error('Cannot track this job without an active listing or saved ID.');
+    }
+
+    set((state) => ({
+      trackingIds: { ...state.trackingIds, [targetKey]: true },
+    }));
+
+    try {
+      const payload = savedId
+        ? { savedJobId: savedId, status: 'saved' }
+        : { jobListingId: liveListingId, status: 'saved' };
+      const res = await createTrackedApplicationApi(payload);
+      const trackedId = res.application?.id || null;
+
+      set((state) => {
+        const nextTracking = { ...state.trackingIds };
+        delete nextTracking[targetKey];
+        return {
+          trackingIds: nextTracking,
+          searchResults: updateTrackedFlags(
+            state.searchResults,
+            targetKey,
+            true,
+            trackedId,
+          ),
+          suggestedResults: updateTrackedFlags(
+            state.suggestedResults,
+            targetKey,
+            true,
+            trackedId,
+          ),
+          dashboardSuggested: updateTrackedFlags(
+            state.dashboardSuggested,
+            targetKey,
+            true,
+            trackedId,
+          ),
+          savedJobs: updateTrackedFlags(
+            state.savedJobs,
+            targetKey,
+            true,
+            trackedId,
+          ),
+          activeJob:
+            makeJobIdentityKey(state.activeJob) === targetKey
+              ? {
+                  ...state.activeJob,
+                  tracked: true,
+                  trackedApplicationId: trackedId,
+                }
+              : state.activeJob,
+        };
+      });
+      return { tracked: true, trackedApplicationId: trackedId };
+    } catch (err) {
+      set((state) => {
+        const nextTracking = { ...state.trackingIds };
+        delete nextTracking[targetKey];
+        if (err?.code === 'DUPLICATE_TRACKED_JOB') {
+          return {
+            trackingIds: nextTracking,
+            searchResults: updateTrackedFlags(
+              state.searchResults,
+              targetKey,
+              true,
+              state.activeJob?.trackedApplicationId || null,
+            ),
+            suggestedResults: updateTrackedFlags(
+              state.suggestedResults,
+              targetKey,
+              true,
+              state.activeJob?.trackedApplicationId || null,
+            ),
+            savedJobs: updateTrackedFlags(
+              state.savedJobs,
+              targetKey,
+              true,
+              state.activeJob?.trackedApplicationId || null,
+            ),
+            activeJob:
+              makeJobIdentityKey(state.activeJob) === targetKey
+                ? { ...state.activeJob, tracked: true }
+                : state.activeJob,
+          };
+        }
+        return { trackingIds: nextTracking };
+      });
+      throw err;
+    }
+  },
+
   resetJobState: () => {
     if (searchAbortController) {
       searchAbortController.abort();
@@ -560,6 +673,7 @@ export const useJobStore = create((set, get) => ({
       explainingJobId: null,
       explainError: null,
       savingIds: {},
+      trackingIds: {},
     });
   },
 }));

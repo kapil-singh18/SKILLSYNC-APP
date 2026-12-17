@@ -1,4 +1,5 @@
-import { Bookmark, ExternalLink } from 'lucide-react';
+import { Bookmark, Check, ClipboardList, ExternalLink } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   formatJobSalary,
   formatRelativePosted,
@@ -20,7 +21,9 @@ export function JobCard({
   job,
   onOpenDetail,
   onToggleSave,
+  onTrackJob,
   isSaving = false,
+  isTracking = false,
 }) {
   const fit = job.fit || {};
   const matched = Array.isArray(fit.matchedSkills) ? fit.matchedSkills : [];
@@ -135,14 +138,37 @@ export function JobCard({
       </CardContent>
 
       <div className="px-6 pb-5 pt-2 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => onOpenDetail?.(job)}
-        >
-          Details &amp; skill gap
-        </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onOpenDetail?.(job)}
+          >
+            Details &amp; skill gap
+          </Button>
+
+          {job.tracked ? (
+            <Link
+              to="/applications"
+              className="inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-md text-xs font-medium bg-success-subtle text-success-foreground hover:opacity-90 transition-opacity"
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Tracked</span>
+            </Link>
+          ) : (job.savedId || job.jobId || job.id) && onTrackJob ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              loading={isTracking}
+              onClick={() => onTrackJob(job)}
+            >
+              <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Track</span>
+            </Button>
+          ) : null}
+        </div>
 
         {validUrl && (
           <a

@@ -13,10 +13,12 @@ import { PublicLayout } from './components/layout/PublicLayout';
 import { ToastViewport } from './components/ui';
 import { routeRegistry } from './lib/routes';
 import NotFoundPage from './pages/NotFoundPage';
+import { useApplicationStore } from './store/applicationStore';
 import { useAuthStore } from './store/authStore';
 import { useChatStore } from './store/chatStore';
 import { useJobStore } from './store/jobStore';
 import { useNotificationStore } from './store/notificationStore';
+import { useOpportunityStore } from './store/opportunityStore';
 import { useProjectStore } from './store/projectStore';
 import { useResumeStore } from './store/resumeStore';
 import { useToastStore } from './store/toastStore';
@@ -56,9 +58,11 @@ function AuthSessionBridge() {
   useEffect(() => {
     registerUnauthorizedHandler(() => {
       const hadToken = Boolean(useAuthStore.getState().token);
+      useApplicationStore.getState().resetApplicationState();
       useChatStore.getState().resetChatState();
       useJobStore.getState().resetJobState();
       useNotificationStore.getState().resetNotificationState();
+      useOpportunityStore.getState().resetOpportunityState();
       useProjectStore.getState().resetProjectState();
       useResumeStore.getState().resetResumeState();
       logout();

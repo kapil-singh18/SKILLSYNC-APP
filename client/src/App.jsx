@@ -17,10 +17,12 @@ import { useApplicationStore } from './store/applicationStore';
 import { useAuthStore } from './store/authStore';
 import { useChatStore } from './store/chatStore';
 import { useJobStore } from './store/jobStore';
+import { useMentoringStore } from './store/mentoringStore';
 import { useNotificationStore } from './store/notificationStore';
 import { useOpportunityStore } from './store/opportunityStore';
 import { useProjectStore } from './store/projectStore';
 import { useResumeStore } from './store/resumeStore';
+import { useSessionStore } from './store/sessionStore';
 import { useToastStore } from './store/toastStore';
 
 function withLayout(layout, element) {
@@ -61,10 +63,12 @@ function AuthSessionBridge() {
       useApplicationStore.getState().resetApplicationState();
       useChatStore.getState().resetChatState();
       useJobStore.getState().resetJobState();
+      useMentoringStore.getState().resetMentoringState();
       useNotificationStore.getState().resetNotificationState();
       useOpportunityStore.getState().resetOpportunityState();
       useProjectStore.getState().resetProjectState();
       useResumeStore.getState().resetResumeState();
+      useSessionStore.getState().resetSessionState();
       logout();
       if (hadToken) {
         addToast({

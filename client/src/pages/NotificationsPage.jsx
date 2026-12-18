@@ -29,6 +29,7 @@ const CATEGORY_LABELS = {
   connections: 'Connections',
   learning: 'Learning',
   applications: 'Applications',
+  sessions: 'Sessions',
   system: 'System',
 };
 

@@ -8,14 +8,28 @@ import {
   NOTIFICATION_SWEEP_BATCH_LIMIT,
   NOTIFICATION_SWEEP_INTERVAL_MS,
 } from '../../config/notifications.js';
+import {
+  REMINDER_1H_MS,
+  REMINDER_24H_MS,
+  REMINDER_STALE_THRESHOLD_MS,
+  SESSION_COMPLETION_WINDOW_DAYS,
+  SESSION_REQUEST_EXPIRY_HOURS,
+} from '../../config/sessions.js';
 import Conversation from '../../models/Conversation.js';
 import Message from '../../models/Message.js';
 import Notification from '../../models/Notification.js';
+import Session from '../../models/Session.js';
 import User from '../../models/User.js';
+import { formatInstantInTimezone } from '../../utils/sessionTime.js';
 import { canMessageUser } from '../chat/access.js';
-import { isUserOnline } from '../chat/realtime.js';
+import { emitToUser, isUserOnline } from '../chat/realtime.js';
 import defaultEmailService from '../email/emailService.js';
-import { getOrCreatePreferences } from './notificationService.js';
+import {
+  formatNotification,
+  getOrCreatePreferences,
+  getUnreadCount,
+} from './notificationService.js';
+import { notify } from './notify.js';
 import { buildNotificationContent, getNotificationDefinition } from './registry.js';
 
 function extractFirstName(fullName) {
@@ -45,12 +59,13 @@ async function countEmailsSentLast24h(userId, now) {
 }
 
 /**
- * In-process background email sweeper (single Node.js instance).
+ * In-process background email & session sweeper (single Node.js instance).
  *
  * LIMITATION: Runs inside the API server process via setInterval. On multi-instance
  * deployments or Render free-tier instances that sleep during inactivity, delayed
- * notification emails and DM reminders run while the process is awake and execute on
- * a single active worker.
+ * notification emails, DM reminders, and session reminders/expirations run while
+ * the process is awake and execute on a single active worker. A catch-up sweep
+ * also runs once on server boot.
  */
 export function createNotificationSweeper({
   emailServiceImpl = defaultEmailService,
@@ -95,7 +110,7 @@ export function createNotificationSweeper({
         }
 
         const user = await User.findById(claimed.user)
-          .select('_id name email isActive emailVerified')
+          .select('_id name email isActive emailVerified profile.timezone')
           .lean();
         if (!user || !user.isActive || !user.emailVerified || !user.email) {
           await Notification.updateOne(
@@ -115,6 +130,37 @@ export function createNotificationSweeper({
             { $set: { emailStatus: 'skipped' } },
           );
           continue;
+        }
+
+        let extraLines;
+        if (claimed.type?.startsWith('session_') && claimed.data?.sessionId) {
+          const session = await Session.findById(claimed.data.sessionId)
+            .select('status startsAt mentorTimezone learnerTimezone topic meetingLink')
+            .lean();
+
+          // Do not send a stale confirmation email if the session is no longer confirmed
+          if (claimed.type === 'session_confirmed' && session?.status !== 'confirmed') {
+            await Notification.updateOne(
+              { _id: claimed._id },
+              { $set: { emailStatus: 'skipped' } },
+            );
+            continue;
+          }
+
+          if (session) {
+            const recipientTz =
+              user.profile?.timezone ||
+              session.learnerTimezone ||
+              session.mentorTimezone ||
+              'UTC';
+            extraLines = [
+              `Topic: ${session.topic}`,
+              `Time: ${formatInstantInTimezone(session.startsAt, recipientTz)}`,
+            ];
+            if (session.status === 'confirmed' && session.meetingLink) {
+              extraLines.push(`Meeting link: ${session.meetingLink}`);
+            }
+          }
         }
 
         const sentLast24h = await countEmailsSentLast24h(claimed.user, now);
@@ -150,6 +196,7 @@ export function createNotificationSweeper({
           user,
           notification: claimed,
           subject,
+          extraLines,
         });
 
         if (result?.sent) {
@@ -378,19 +425,384 @@ export function createNotificationSweeper({
     return remindersSent;
   }
 
+  async function processSessionExpiries(now) {
+    const expiryCutoff = new Date(
+      now.getTime() - SESSION_REQUEST_EXPIRY_HOURS * 60 * 60 * 1000,
+    );
+
+    const candidates = await Session.find({
+      status: 'requested',
+      $or: [{ createdAt: { $lte: expiryCutoff } }, { startsAt: { $lte: now } }],
+    })
+      .select('_id learner mentor topic version')
+      .limit(NOTIFICATION_SWEEP_BATCH_LIMIT)
+      .lean();
+
+    let expiredCount = 0;
+
+    for (const candidate of candidates) {
+      const updated = await Session.findOneAndUpdate(
+        {
+          _id: candidate._id,
+          status: 'requested',
+          version: candidate.version,
+        },
+        {
+          $set: {
+            status: 'declined',
+            cancelReason: 'expired',
+            meetingLink: '',
+          },
+          $inc: { version: 1 },
+          $push: {
+            statusHistory: {
+              status: 'declined',
+              at: now,
+              by: null,
+              note: 'expired',
+            },
+          },
+        },
+        { returnDocument: 'after' },
+      ).lean();
+
+      if (!updated) continue;
+      expiredCount += 1;
+
+      await notify(
+        {
+          type: 'session_declined',
+          userId: updated.learner,
+          actor: null,
+          data: {
+            sessionId: updated._id.toString(),
+            topic: updated.topic,
+            reason: 'expired',
+          },
+        },
+        { now },
+      );
+    }
+
+    return expiredCount;
+  }
+
+  async function dispatchSessionReminderForUser({
+    recipientId,
+    session,
+    type,
+    fallbackTimezone,
+    now,
+  }) {
+    const def = getNotificationDefinition(type);
+    if (!def) return false;
+
+    const recipient = await User.findById(recipientId)
+      .select('_id name email isActive emailVerified profile.timezone')
+      .lean();
+
+    if (
+      !recipient ||
+      !recipient.isActive ||
+      !recipient.emailVerified ||
+      !recipient.email
+    ) {
+      return false;
+    }
+
+    const prefs = await getOrCreatePreferences(recipient._id);
+    const catPrefs = prefs.categories?.sessions || { inApp: true, email: true };
+    const inAppAllowed = catPrefs.inApp !== false;
+    const emailAllowed = Boolean(
+      def.emailable && prefs.emailEnabled !== false && catPrefs.email,
+    );
+
+    if (!inAppAllowed && !emailAllowed) {
+      return false;
+    }
+
+    const recipientTz = recipient.profile?.timezone || fallbackTimezone || 'UTC';
+    const formattedTime = formatInstantInTimezone(session.startsAt, recipientTz);
+    const data = {
+      sessionId: session._id.toString(),
+      topic: session.topic,
+      startsAt: new Date(session.startsAt).toISOString(),
+      formattedTime,
+    };
+
+    const content = buildNotificationContent(def, {
+      data,
+      count: 1,
+    });
+
+    let emailStatus = 'none';
+    let emailSentAt = null;
+    let emailSent = false;
+
+    if (emailAllowed) {
+      const sentLast24h = await countEmailsSentLast24h(recipient._id, now);
+      if (sentLast24h >= NOTIFICATION_EMAIL_MAX_PER_DAY) {
+        emailStatus = 'skipped';
+      } else {
+        const extraLines = [
+          `Topic: ${session.topic}`,
+          `Time: ${formattedTime}`,
+        ];
+        if (session.status === 'confirmed' && session.meetingLink) {
+          extraLines.push(`Meeting link: ${session.meetingLink}`);
+        }
+
+        const result = await emailServiceImpl.sendNotificationEmail({
+          user: recipient,
+          notification: {
+            type,
+            title: content.title,
+            body: content.body,
+            link: content.link,
+          },
+          subject: content.emailSubject,
+          extraLines,
+        });
+
+        if (result?.sent) {
+          emailStatus = 'sent';
+          emailSentAt = now;
+          emailSent = true;
+        } else {
+          emailStatus = 'failed';
+        }
+      }
+    }
+
+    const created = await Notification.create({
+      user: recipient._id,
+      type,
+      category: def.category,
+      title: content.title,
+      body: content.body,
+      link: content.link,
+      actor: null,
+      data,
+      inApp: inAppAllowed,
+      count: 1,
+      emailStatus,
+      emailAfter: null,
+      emailAttempts: emailAllowed ? 1 : 0,
+      emailSentAt,
+      createdAt: now,
+    });
+
+    if (inAppAllowed) {
+      const recipientIdStr = recipient._id.toString();
+      const formatted = formatNotification(created.toObject());
+      const unread = await getUnreadCount(recipientIdStr);
+      emitToUser(recipientIdStr, 'notification:new', formatted);
+      emitToUser(recipientIdStr, 'notification:count', { unread });
+    }
+
+    return emailSent;
+  }
+
+  async function processSessionReminders(now) {
+    const nowMs = now.getTime();
+    let remindersSent = 0;
+
+    // 24h reminders: window [now + 23.5h, now + 24h] (skip >30m late)
+    // Also skipped if confirmed less than 24h before start.
+    const r24WindowStart = new Date(
+      nowMs + REMINDER_24H_MS - REMINDER_STALE_THRESHOLD_MS,
+    );
+    const r24WindowEnd = new Date(nowMs + REMINDER_24H_MS);
+
+    const r24Candidates = await Session.find({
+      status: 'confirmed',
+      'reminders.r24hSentAt': null,
+      startsAt: { $gte: r24WindowStart, $lte: r24WindowEnd },
+    })
+      .limit(NOTIFICATION_SWEEP_BATCH_LIMIT)
+      .lean();
+
+    for (const candidate of r24Candidates) {
+      const confirmedAtMs = candidate.confirmedAt
+        ? new Date(candidate.confirmedAt).getTime()
+        : 0;
+      const startsAtMs = new Date(candidate.startsAt).getTime();
+
+      if (confirmedAtMs > startsAtMs - REMINDER_24H_MS) {
+        continue;
+      }
+
+      const claimed = await Session.findOneAndUpdate(
+        {
+          _id: candidate._id,
+          status: 'confirmed',
+          'reminders.r24hSentAt': null,
+        },
+        { $set: { 'reminders.r24hSentAt': now } },
+        { returnDocument: 'after' },
+      ).lean();
+
+      if (!claimed) continue;
+
+      const [mSent, lSent] = await Promise.all([
+        dispatchSessionReminderForUser({
+          recipientId: claimed.mentor,
+          session: claimed,
+          type: 'session_reminder_24h',
+          fallbackTimezone: claimed.mentorTimezone,
+          now,
+        }),
+        dispatchSessionReminderForUser({
+          recipientId: claimed.learner,
+          session: claimed,
+          type: 'session_reminder_24h',
+          fallbackTimezone: claimed.learnerTimezone,
+          now,
+        }),
+      ]);
+
+      if (mSent) remindersSent += 1;
+      if (lSent) remindersSent += 1;
+    }
+
+    // 1h reminders: window [now + 30m, now + 60m] (skip >30m late)
+    const r1WindowStart = new Date(
+      nowMs + REMINDER_1H_MS - REMINDER_STALE_THRESHOLD_MS,
+    );
+    const r1WindowEnd = new Date(nowMs + REMINDER_1H_MS);
+
+    const r1Candidates = await Session.find({
+      status: 'confirmed',
+      'reminders.r1hSentAt': null,
+      startsAt: { $gte: r1WindowStart, $lte: r1WindowEnd },
+    })
+      .limit(NOTIFICATION_SWEEP_BATCH_LIMIT)
+      .lean();
+
+    for (const candidate of r1Candidates) {
+      const claimed = await Session.findOneAndUpdate(
+        {
+          _id: candidate._id,
+          status: 'confirmed',
+          'reminders.r1hSentAt': null,
+        },
+        { $set: { 'reminders.r1hSentAt': now } },
+        { returnDocument: 'after' },
+      ).lean();
+
+      if (!claimed) continue;
+
+      const [mSent, lSent] = await Promise.all([
+        dispatchSessionReminderForUser({
+          recipientId: claimed.mentor,
+          session: claimed,
+          type: 'session_reminder_1h',
+          fallbackTimezone: claimed.mentorTimezone,
+          now,
+        }),
+        dispatchSessionReminderForUser({
+          recipientId: claimed.learner,
+          session: claimed,
+          type: 'session_reminder_1h',
+          fallbackTimezone: claimed.learnerTimezone,
+          now,
+        }),
+      ]);
+
+      if (mSent) remindersSent += 1;
+      if (lSent) remindersSent += 1;
+    }
+
+    return remindersSent;
+  }
+
+  async function processSessionAutoComplete(now) {
+    const autoCompleteCutoff = new Date(
+      now.getTime() - SESSION_COMPLETION_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+    );
+
+    const candidates = await Session.find({
+      status: 'confirmed',
+      endsAt: { $lte: autoCompleteCutoff },
+    })
+      .select('_id learner topic version')
+      .limit(NOTIFICATION_SWEEP_BATCH_LIMIT)
+      .lean();
+
+    let completedCount = 0;
+
+    for (const candidate of candidates) {
+      const updated = await Session.findOneAndUpdate(
+        {
+          _id: candidate._id,
+          status: 'confirmed',
+          version: candidate.version,
+        },
+        {
+          $set: {
+            status: 'completed',
+            completedAt: now,
+            meetingLink: '',
+          },
+          $inc: { version: 1 },
+          $push: {
+            statusHistory: {
+              status: 'completed',
+              at: now,
+              by: null,
+              note: 'auto-completed',
+            },
+          },
+        },
+        { returnDocument: 'after' },
+      ).lean();
+
+      if (!updated) continue;
+      completedCount += 1;
+
+      await notify(
+        {
+          type: 'session_completed',
+          userId: updated.learner,
+          actor: null,
+          data: {
+            sessionId: updated._id.toString(),
+            topic: updated.topic,
+          },
+        },
+        { now },
+      );
+    }
+
+    return completedCount;
+  }
+
   async function runOnce(now = new Date()) {
     if (running) {
-      return { skippedOverlap: true, notificationsProcessed: 0, remindersSent: 0 };
+      return {
+        skippedOverlap: true,
+        notificationsProcessed: 0,
+        remindersSent: 0,
+        sessionsExpired: 0,
+        sessionRemindersSent: 0,
+        sessionsAutoCompleted: 0,
+      };
     }
 
     running = true;
     try {
+      const sessionsExpired = await processSessionExpiries(now);
+      const sessionsAutoCompleted = await processSessionAutoComplete(now);
+      const sessionRemindersSent = await processSessionReminders(now);
       const notificationsProcessed = await processPendingNotifications(now);
       const remindersSent = await processUnreadMessageReminders(now);
       return {
         skippedOverlap: false,
         notificationsProcessed,
         remindersSent,
+        sessionsExpired,
+        sessionRemindersSent,
+        sessionsAutoCompleted,
       };
     } catch (err) {
       logger.error({ err }, 'Notification sweeper tick failed');
@@ -398,6 +810,9 @@ export function createNotificationSweeper({
         skippedOverlap: false,
         notificationsProcessed: 0,
         remindersSent: 0,
+        sessionsExpired: 0,
+        sessionRemindersSent: 0,
+        sessionsAutoCompleted: 0,
       };
     } finally {
       running = false;

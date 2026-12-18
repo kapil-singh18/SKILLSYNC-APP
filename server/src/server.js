@@ -56,6 +56,9 @@ async function start() {
     io = initSocketServer(server);
 
     server.listen(config.PORT, () => {
+      defaultSweeper.runOnce().catch((err) => {
+        logger.error({ err }, 'Initial catch-up sweeper tick failed');
+      });
       defaultSweeper.start();
       logger.info(
         { port: config.PORT, env: config.NODE_ENV },

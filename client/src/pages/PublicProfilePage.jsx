@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   Ban,
   Calendar,
+  CalendarClock,
   Check,
   CheckCircle2,
   ExternalLink,
@@ -138,6 +139,13 @@ export default function PublicProfilePage() {
 
   const relStatus = relationship?.status || 'none';
   const relConnId = relationship?.connectionId;
+  const canBookSession = Boolean(
+    authUser?.role === 'learner' &&
+      relStatus === 'connected' &&
+      relationship?.type === 'mentorship' &&
+      isAcceptingMentor &&
+      profile.mentor?.bookingsOpen === true,
+  );
 
   const runAction = async (fn) => {
     setActionBusy(true);
@@ -223,6 +231,14 @@ export default function PublicProfilePage() {
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Connected</span>
                   </Badge>
+                  {canBookSession && (
+                    <Link to={`/sessions/book/${publicProfile.id}`}>
+                      <Button type="button" variant="secondary" size="sm">
+                        <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                        <span>Book a session</span>
+                      </Button>
+                    </Link>
+                  )}
                   <Link to={`/chat?user=${publicProfile.id}`}>
                     <Button type="button" variant="primary" size="sm">
                       <MessageSquare className="h-4 w-4" aria-hidden="true" />

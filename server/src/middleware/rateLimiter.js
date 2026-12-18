@@ -512,4 +512,42 @@ export function createApplicationWriteLimiter(maxRequests = 60) {
   });
 }
 
+export function createSessionReadLimiter(maxRequests = 180) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many session requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
+export function createSessionWriteLimiter(maxRequests = 40) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many session actions. Please try again later.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

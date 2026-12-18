@@ -36,6 +36,8 @@ export function createApp({
   opportunityReadRateLimitMax,
   opportunityWriteRateLimitMax,
   applicationWriteRateLimitMax,
+  sessionReadRateLimitMax,
+  sessionWriteRateLimitMax,
   requestLoggerMiddleware,
 } = {}) {
   const app = express();
@@ -92,6 +94,8 @@ export function createApp({
       opportunityReadRateLimitMax,
       opportunityWriteRateLimitMax,
       applicationWriteRateLimitMax,
+      sessionReadRateLimitMax,
+      sessionWriteRateLimitMax,
     }),
   );
 

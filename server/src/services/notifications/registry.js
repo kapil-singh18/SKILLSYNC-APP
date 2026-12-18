@@ -313,3 +313,109 @@ registerNotificationType('opportunity_closed', {
   buildLink: () => '/applications?tab=opportunities',
 });
 
+// --- Module 13 Session Notification Types ---
+
+registerNotificationType('session_requested', {
+  category: 'sessions',
+  emailable: true,
+  buildTitle: () => 'New session request',
+  buildBody: ({ actorName, data }) => {
+    const who = actorName || 'A learner';
+    const topic = data?.topic ? `"${data.topic}"` : 'a mentorship session';
+    const when = data?.formattedTime ? ` on ${data.formattedTime}` : '';
+    return `${who} requested ${topic}${when}.`;
+  },
+  buildLink: () => '/sessions?tab=requests',
+  buildEmailSubject: ({ actorName, data }) =>
+    `Session request from ${actorName || 'a learner'}: ${data?.topic || 'Mentorship'}`,
+});
+
+registerNotificationType('session_confirmed', {
+  category: 'sessions',
+  emailable: true,
+  buildTitle: () => 'Session confirmed',
+  buildBody: ({ actorName, data }) => {
+    const who = actorName || 'Your mentor';
+    const topic = data?.topic ? `"${data.topic}"` : 'your session';
+    const when = data?.formattedTime ? ` for ${data.formattedTime}` : '';
+    return `${who} confirmed ${topic}${when}.`;
+  },
+  buildLink: () => '/sessions?tab=upcoming',
+  buildEmailSubject: ({ data }) =>
+    `Session confirmed: ${data?.topic || 'Mentorship session'}`,
+});
+
+registerNotificationType('session_declined', {
+  category: 'sessions',
+  emailable: true,
+  buildTitle: () => 'Session request declined',
+  buildBody: ({ actorName, data }) => {
+    const topic = data?.topic ? `"${data.topic}"` : 'Your session request';
+    if (data?.reason === 'expired') {
+      return `Request for ${topic} expired before confirmation.`;
+    }
+    const who = actorName || 'The mentor';
+    return `${who} declined ${topic}.`;
+  },
+  buildLink: () => '/sessions?tab=past',
+  buildEmailSubject: ({ data }) =>
+    `Session request declined: ${data?.topic || 'Mentorship session'}`,
+});
+
+registerNotificationType('session_cancelled', {
+  category: 'sessions',
+  emailable: true,
+  buildTitle: () => 'Session cancelled',
+  buildBody: ({ actorName, data }) => {
+    const topic = data?.topic ? `"${data.topic}"` : 'Your session';
+    if (data?.reason === 'connection ended') {
+      return `Session ${topic} was cancelled because the mentorship connection ended.`;
+    }
+    const who = actorName || 'The other participant';
+    return `${who} cancelled ${topic}.`;
+  },
+  buildLink: () => '/sessions?tab=past',
+  buildEmailSubject: ({ data }) =>
+    `Session cancelled: ${data?.topic || 'Mentorship session'}`,
+});
+
+registerNotificationType('session_reminder_24h', {
+  category: 'sessions',
+  emailable: true,
+  buildTitle: () => 'Session tomorrow',
+  buildBody: ({ data }) => {
+    const topic = data?.topic || 'Mentorship session';
+    const when = data?.formattedTime ? ` (${data.formattedTime})` : '';
+    return `Reminder: "${topic}" starts in about 24 hours${when}.`;
+  },
+  buildLink: () => '/sessions?tab=upcoming',
+  buildEmailSubject: ({ data }) =>
+    `Reminder (24h): ${data?.topic || 'Mentorship session'}`,
+});
+
+registerNotificationType('session_reminder_1h', {
+  category: 'sessions',
+  emailable: true,
+  buildTitle: () => 'Session in 1 hour',
+  buildBody: ({ data }) => {
+    const topic = data?.topic || 'Mentorship session';
+    const when = data?.formattedTime ? ` (${data.formattedTime})` : '';
+    return `Reminder: "${topic}" starts in about 1 hour${when}.`;
+  },
+  buildLink: () => '/sessions?tab=upcoming',
+  buildEmailSubject: ({ data }) =>
+    `Starting soon (1h): ${data?.topic || 'Mentorship session'}`,
+});
+
+registerNotificationType('session_completed', {
+  category: 'sessions',
+  emailable: false,
+  buildTitle: () => 'Session completed',
+  buildBody: ({ actorName, data }) => {
+    const who = actorName || 'Your mentor';
+    const topic = data?.topic ? `"${data.topic}"` : 'your session';
+    return `${who} marked ${topic} as completed.`;
+  },
+  buildLink: () => '/sessions?tab=past',
+});
+

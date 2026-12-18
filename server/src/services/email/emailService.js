@@ -124,7 +124,7 @@ export function createEmailService(provider = selectDefaultProvider()) {
       });
     },
 
-    async sendNotificationEmail({ user, notification, subject }) {
+    async sendNotificationEmail({ user, notification, subject, extraLines }) {
       const { unsubscribeUrl, manageSettingsUrl } = buildNotificationUrls(user._id);
       const internalPath = notification.link?.startsWith('/')
         ? notification.link
@@ -134,6 +134,7 @@ export function createEmailService(provider = selectDefaultProvider()) {
         name: user.name,
         title: notification.title,
         body: notification.body,
+        extraLines,
         subject: subject || notification.title,
         ctaUrl,
         manageSettingsUrl,

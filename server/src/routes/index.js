@@ -7,6 +7,7 @@ import createConnectionRoutes from './connectionRoutes.js';
 import createHealthRoutes from './healthRoutes.js';
 import createJobRoutes from './jobRoutes.js';
 import createMatchingRoutes from './matchingRoutes.js';
+import createMentoringRoutes from './mentoringRoutes.js';
 import createNotificationRoutes from './notificationRoutes.js';
 import createOpportunityRoutes from './opportunityRoutes.js';
 import createApplicationRoutes from './applicationRoutes.js';
@@ -14,6 +15,7 @@ import createProfileRoutes from './profileRoutes.js';
 import createProjectRoutes from './projectRoutes.js';
 import createResumeRoutes from './resumeRoutes.js';
 import createRoadmapRoutes from './roadmapRoutes.js';
+import createSessionRoutes from './sessionRoutes.js';
 import createSkillRoutes from './skillRoutes.js';
 import createUserRoutes from './userRoutes.js';
 
@@ -41,6 +43,8 @@ export function createApiRouter({
   opportunityReadRateLimitMax,
   opportunityWriteRateLimitMax,
   applicationWriteRateLimitMax,
+  sessionReadRateLimitMax,
+  sessionWriteRateLimitMax,
 } = {}) {
   const router = Router();
 
@@ -123,6 +127,20 @@ export function createApiRouter({
       uploadService,
       opportunityReadRateLimitMax,
       applicationWriteRateLimitMax,
+    }),
+  );
+  router.use(
+    '/mentoring',
+    createMentoringRoutes({
+      sessionReadRateLimitMax,
+      sessionWriteRateLimitMax,
+    }),
+  );
+  router.use(
+    '/sessions',
+    createSessionRoutes({
+      sessionReadRateLimitMax,
+      sessionWriteRateLimitMax,
     }),
   );
 

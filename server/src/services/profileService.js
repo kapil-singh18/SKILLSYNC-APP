@@ -1,7 +1,9 @@
 import Block from '../models/Block.js';
+import MentorSettings from '../models/MentorSettings.js';
 import Skill from '../models/Skill.js';
 import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
+import { isMentorBookingsOpen } from './sessionService.js';
 import {
   dedupeStrings,
   escapeRegex,
@@ -575,5 +577,13 @@ export async function getPublicProfileById(targetUserId, viewerUserId) {
     }
   }
 
-  return targetUser.toPublicJSON();
+  const pub = targetUser.toPublicJSON();
+  if (targetUser.role === 'mentor' && pub.profile?.mentor) {
+    const settingsDoc = await MentorSettings.findOne({ mentor: targetUser._id })
+      .select('acceptingBookings')
+      .lean();
+    pub.profile.mentor.bookingsOpen = isMentorBookingsOpen(targetUser, settingsDoc);
+  }
+
+  return pub;
 }

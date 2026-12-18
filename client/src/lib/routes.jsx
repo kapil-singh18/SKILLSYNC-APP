@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import {
   Award,
   Briefcase,
+  CalendarClock,
   ClipboardList,
   Compass,
   FileText,
@@ -23,6 +24,8 @@ const AssessmentResultPage = lazy(() => import('../pages/AssessmentResultPage'))
 const RoadmapsPage = lazy(() => import('../pages/RoadmapsPage'));
 const RoadmapDetailPage = lazy(() => import('../pages/RoadmapDetailPage'));
 const NetworkPage = lazy(() => import('../pages/NetworkPage'));
+const SessionsPage = lazy(() => import('../pages/SessionsPage'));
+const BookSessionPage = lazy(() => import('../pages/BookSessionPage'));
 const ChatPage = lazy(() => import('../pages/ChatPage'));
 const ProjectsPage = lazy(() => import('../pages/ProjectsPage'));
 const ProjectDetailPage = lazy(() => import('../pages/ProjectDetailPage'));
@@ -287,6 +290,26 @@ export const routeRegistry = [
       icon: Users,
       enabled: true,
     },
+  },
+  {
+    path: '/sessions',
+    element: SessionsPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: {
+      label: 'Sessions',
+      icon: CalendarClock,
+      enabled: true,
+    },
+  },
+  {
+    path: '/sessions/book/:mentorId',
+    element: BookSessionPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
   },
   {
     path: '/chat',

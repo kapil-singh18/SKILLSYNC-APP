@@ -1,4 +1,10 @@
-export const NOTIFICATION_CATEGORIES = ['connections', 'learning', 'applications', 'system'];
+export const NOTIFICATION_CATEGORIES = [
+  'connections',
+  'learning',
+  'applications',
+  'sessions',
+  'system',
+];
 
 export const NOTIFICATION_EMAIL_STATUSES = [
   'none',

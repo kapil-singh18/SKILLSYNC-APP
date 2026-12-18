@@ -9,6 +9,7 @@ import {
   emitToRoom,
   emitToUser,
 } from './chat/realtime.js';
+import { cancelFutureSessionsOnConnectionEnded } from './sessionService.js';
 
 export async function blockUser(blockerId, targetUserId) {
   if (blockerId.toString() === targetUserId.toString()) {
@@ -85,6 +86,14 @@ export async function blockUser(blockerId, targetUserId) {
     for (const m of remainingMembers) {
       emitToUser(m.user.toString(), 'room:updated', updatePayload);
     }
+  }
+
+  try {
+    await cancelFutureSessionsOnConnectionEnded(blockerId, targetUserId, {
+      reason: 'connection ended',
+    });
+  } catch {
+    // Non-fatal: block must still succeed
   }
 
   emitConnectionEnded(blockerId, targetUserId, 'blocked');

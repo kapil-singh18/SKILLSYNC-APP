@@ -18,7 +18,8 @@
 - **Module 10 (Resume upload, text extraction, deterministic ATS checks, AI analysis, and skill import):** Done
 - **Module 11 (Live job discovery via Adzuna, deterministic fit scoring, skill gaps, AI fit explanations, and saved jobs):** Done
 - **Module 12 (Application tracker, mentor-posted opportunities, applicant review, and signed resume access):** Done
-- **Modules 13–15:** Pending
+- **Module 13 (Mentor availability, 1-on-1 session booking, reminders, .ics export, and completion notes):** Done
+- **Modules 14–15:** Pending
 
 ---
 
@@ -36,7 +37,7 @@
 ## Locked Stack
 
 - **Client:** React 18 + Vite, TailwindCSS, React Router v6 (lazy-loaded routes), Zustand, Axios, `lucide-react`, `zod`, `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` (Kanban board drag-and-drop)
-- **Server:** Node.js 20+, Express 4.x (pinned to 4.x, do NOT upgrade to 5.x), Mongoose, Socket.io (added in Module 7), Zod for validation, `pino` + `pino-http` for logging, `bcryptjs`, `jsonwebtoken`, `cloudinary`, `multer`, `pdf-parse`, `mammoth`, `file-type`
+- **Server:** Node.js 20+, Express 4.x (pinned to 4.x, do NOT upgrade to 5.x), Mongoose, Socket.io (added in Module 7), Zod for validation, `pino` + `pino-http` for logging, `bcryptjs`, `jsonwebtoken`, `cloudinary`, `multer`, `pdf-parse`, `mammoth`, `file-type`, `luxon` (IANA timezone & DST expansion)
 - **Database:** MongoDB Atlas
 - **Auth:** Custom JWT + `bcryptjs` (Module 2)
 - **Email:** Brevo transactional HTTP API (Module 2)
@@ -311,6 +312,36 @@
 
 ---
 
+## Mentoring Availability, 1-on-1 Sessions & Reminders (Module 13)
+
+- **No New Environment Variables:** Reuses Module 2/8 email service (`BREVO_API_KEY`, `EMAIL_PROVIDER`, `EMAIL_FROM_*`), `CLIENT_URL`, and `luxon` for server-side IANA/DST calculations.
+- **Time Model Rules (`server/src/utils/sessionTime.js`, `client/src/utils/sessionTime.js`):**
+  - **UTC Storage:** All session instants (`startsAt`, `endsAt`, `confirmedAt`, `completedAt`, `reminders.*`) are stored as UTC `Date` values in MongoDB and exchanged as UTC ISO-8601 strings.
+  - **Mentor Wall-Clock Rules:** Weekly availability rules (`weekday` `0..6`, `startMinute`, `endMinute` in 15-minute increments) and blocked date exceptions (`YYYY-MM-DD`) are defined in the mentor's IANA `profile.timezone` (`isValidIanaZone` rejects fixed offsets).
+  - **DST-Safe Expansion:** For each local calendar day, rule window bounds are anchored in `mentorTimezone` via the IANA database (`luxon`), then stepped by exact elapsed UTC milliseconds (`sessionMinutes + bufferMinutes`), ensuring exact UTC durations and zero duplicate/skipped instants across spring-forward and fall-back transitions.
+  - **Display Timezone:** Learners and mentors always view session times rendered in their own viewer timezone (with timezone name/abbreviation shown, plus mentor local time hint when different) and emails format `startsAt` in each recipient's own `profile.timezone`.
+- **Data Models:**
+  - `AvailabilityRule` (`server/src/models/AvailabilityRule.js`): `mentor`, `weekday` (`0..6`), `startMinute`, `endMinute` (`0..1440`, 15m steps, `endMinute > startMinute`), `isActive`. Max `20` rules per mentor; same-day overlaps rejected (`422 OVERLAPPING_AVAILABILITY`).
+  - `AvailabilityException` (`server/src/models/AvailabilityException.js`): `mentor`, `date` (`YYYY-MM-DD`), `type: 'blocked'`, `note` (max 120); unique `{ mentor: 1, date: 1 }`; past dates rejected (`422 PAST_DATE`).
+  - `MentorSettings` (`server/src/models/MentorSettings.js`): `mentor` (unique), `sessionMinutes` (`30 | 45 | 60`), `bufferMinutes` (`0 | 10 | 15 | 30`), `minNoticeHours` (`2 | 6 | 12 | 24 | 48`), `maxDaysAhead` (`7 | 14 | 30`), `maxSessionsPerDay` (`1..8`, default `3`), `meetingLink` (`https://` only), `meetingInstructions` (max 500), `acceptingBookings` (default `true`).
+  - `Session` (`server/src/models/Session.js`): `mentor`, `learner`, `connection` (accepted Module 6 `mentorship`), `startsAt`, `endsAt`, `mentorTimezone`, `learnerTimezone`, `topic` (3–120), `agenda` (max 500), `status` (`requested | confirmed | declined | cancelled | completed | no_show`), `meetingLink` (hidden from responses and cleared outside `confirmed`), `cancelReason`, `cancelledBy`, `mentorNote` (max 1000, visible to both after completion), `reminders` (`{ r24hSentAt, r1hSentAt }`), `statusHistory`, `confirmedAt`, `completedAt`, `version`. Partial unique index `{ mentor: 1, startsAt: 1 }` (`uniq_active_mentor_slot`) where `status in ['requested', 'confirmed']` guarantees atomic double-booking protection (`409 SLOT_TAKEN`).
+- **Eligibility, Limits & Privacy:**
+  - Only `learner` users with an `accepted`, unblocked `mentorship` connection to an active, verified mentor whose `acceptingMentees`, `acceptingBookings`, and IANA `profile.timezone` are valid can book. Mentors cannot book themselves (`422`) or other mentors (`403`).
+  - Learner caps: max `3` active upcoming sessions total, max `1` upcoming per mentor, and max `10` session requests per 24 hours.
+  - Declined or cancelled sessions free the time slot immediately; learner cancellations `< 2h` before `startsAt` record `lateCancellation: true`. Removing a mentorship connection (`connectionService.js`) or blocking (`blockService.js`) cancels all future active sessions (`cancelReason: 'connection ended'`) and notifies both sides.
+  - `GET /api/users/:id` exposes `bookingsOpen` inside `profile.mentor`; `GET /api/sessions/:id/ics` exports RFC 5545 `text/calendar` events (folded at 75 octets with proper escaping) only for `confirmed` session participants (`404` non-participants, `409` unconfirmed).
+- **Notifications, Reminders & Sweeper Limitations (`server/src/services/notifications/sweeper.js`):**
+  - Category `sessions` added to notification preferences (`inApp` + `email`). Registered types: `session_requested`, `session_confirmed`, `session_declined`, `session_cancelled`, `session_reminder_24h`, `session_reminder_1h`, and `session_completed` (`emailable: false`).
+  - `processSessionExpiries`: declines unconfirmed `requested` sessions after `48h` or past `startsAt` (`cancelReason: 'expired'`).
+  - `processSessionReminders`: sends 24h reminders in `[startsAt - 24h, startsAt - 23.5h]` (if confirmed `<= startsAt - 24h`) and 1h reminders in `[startsAt - 60m, startsAt - 30m]` using atomic claim updates (`r24hSentAt` / `r1hSentAt`), skipping stale reminders (`> 30m` late), including recipient-timezone timestamps and meeting links, and respecting email preferences + the 10/day cap.
+  - `processSessionAutoComplete`: marks confirmed sessions `completed` 14 days after `endsAt` with no mentor note.
+  - **Render Free-Tier Sleep Limitation:** Like Module 8 notification emails, session expirations, auto-completions, and 24h/1h reminders run inside the single Node.js sweeper loop (`setInterval`) plus a boot catch-up sweep; reminders skipped >30 minutes due to Render free-tier sleep are intentionally suppressed rather than sent stale.
+- **Endpoints (all protected + email-verified):**
+  - `/api/mentoring` (mentor only): `GET /settings`, `PUT /settings`, `GET /availability`, `PUT /availability`, `GET /availability/exceptions`, `POST /availability/exceptions`, `DELETE /availability/exceptions/:id`.
+  - `/api/sessions`: `GET /summary`, `GET /mentors/bookable`, `GET /mentors/:mentorId/slots`, `POST /`, `GET /`, `GET /:id`, `GET /:id/ics`, `POST /:id/confirm`, `POST /:id/decline`, `POST /:id/cancel`, `POST /:id/complete`, `POST /:id/no-show`.
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -357,7 +388,7 @@
 10. **Module 10:** Resume upload + AI analysis _(Done)_
 11. **Module 11:** Jobs (Adzuna, AI fit score, skill gap) _(Done)_
 12. **Module 12:** Applications tracker + mentor-posted opportunities _(Done)_
-13. **Module 13:** Mentor sessions
+13. **Module 13:** Mentor sessions _(Done)_
 14. **Module 14:** Global search + admin panel + real dashboard
 15. **Module 15:** Landing polish, hardening, tests, API docs, deployment
 

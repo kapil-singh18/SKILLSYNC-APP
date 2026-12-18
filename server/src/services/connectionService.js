@@ -11,6 +11,7 @@ import AppError from '../utils/AppError.js';
 import { sanitizeText } from '../utils/sanitize.js';
 import { emitConnectionEnded } from './chat/realtime.js';
 import { notify } from './notifications/notify.js';
+import { cancelFutureSessionsOnConnectionEnded } from './sessionService.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const PUBLIC_SUMMARY_PROJECTION =
@@ -586,6 +587,18 @@ export async function removeAcceptedConnection(userId, connectionId) {
       404,
       'CONNECTION_NOT_FOUND',
     );
+  }
+
+  if (deleted.type === 'mentorship') {
+    try {
+      await cancelFutureSessionsOnConnectionEnded(
+        deleted.requester,
+        deleted.recipient,
+        { reason: 'connection ended' },
+      );
+    } catch {
+      // Non-fatal: connection removal must still succeed
+    }
   }
 
   emitConnectionEnded(

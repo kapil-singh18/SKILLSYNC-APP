@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Briefcase,
+  CalendarClock,
   ClipboardList,
   Compass,
+  ExternalLink,
   FileText,
   FolderKanban,
   UserPlus,
@@ -12,6 +14,7 @@ import {
 import { Link } from 'react-router-dom';
 import { formatJobSalary } from '../api/jobs';
 import { discoverMatchesApi } from '../api/matches';
+import { SESSION_STATUS_META } from '../api/sessions';
 import { FitRing } from '../components/jobs/FitRing';
 import { CompletenessCard } from '../components/profile';
 import {
@@ -37,6 +40,13 @@ import { useProfileStore } from '../store/profileStore';
 import { useProjectStore } from '../store/projectStore';
 import { useResumeStore } from '../store/resumeStore';
 import { useRoadmapStore } from '../store/roadmapStore';
+import { useSessionStore } from '../store/sessionStore';
+import {
+  formatRelativeCountdown,
+  formatSessionDateTimeRange,
+  isJoinWindowOpen,
+  resolveViewerTimezone,
+} from '../utils/sessionTime';
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user);
@@ -65,6 +75,9 @@ export default function DashboardPage() {
   const applicationSummary = useApplicationStore((s) => s.summary);
   const fetchApplicationSummary = useApplicationStore((s) => s.fetchSummary);
 
+  const sessionSummary = useSessionStore((s) => s.summary);
+  const fetchSessionSummary = useSessionStore((s) => s.fetchSummary);
+
   const [topPeers, setTopPeers] = useState([]);
   const [peersNeedsProfile, setPeersNeedsProfile] = useState(false);
   const [peersLoading, setPeersLoading] = useState(true);
@@ -77,6 +90,7 @@ export default function DashboardPage() {
     fetchPrimarySummary().catch(() => {});
     fetchDashboardSuggested().catch(() => {});
     fetchApplicationSummary().catch(() => {});
+    fetchSessionSummary().catch(() => {});
 
     let cancelled = false;
     discoverMatchesApi({ type: 'peer', limit: 3, insights: false })
@@ -105,6 +119,7 @@ export default function DashboardPage() {
     fetchPrimarySummary,
     fetchDashboardSuggested,
     fetchApplicationSummary,
+    fetchSessionSummary,
   ]);
 
   const greeting = user?.name
@@ -112,6 +127,19 @@ export default function DashboardPage() {
     : 'Your SkillSync workspace';
 
   const incomingPending = counts?.incomingPending ?? 0;
+  const viewerTimezone = resolveViewerTimezone(user?.profile?.timezone);
+  const nextSession = sessionSummary?.next || null;
+  const nextSessionOther = nextSession
+    ? nextSession.viewerRole === 'mentor'
+      ? nextSession.learner
+      : nextSession.mentor
+    : null;
+  const canJoinNextSession = Boolean(
+    nextSession &&
+      nextSession.status === 'confirmed' &&
+      nextSession.meetingLink &&
+      isJoinWindowOpen(nextSession.startsAt, nextSession.endsAt),
+  );
 
   return (
     <div className="mx-auto max-w-5xl flex flex-col gap-8">
@@ -136,6 +164,103 @@ export default function DashboardPage() {
         />
       ) : (
         <CompletenessCard completeness={completeness} />
+      )}
+
+      {user?.role === 'mentor' && (sessionSummary?.pendingRequests ?? 0) > 0 && (
+        <Card variant="raised">
+          <CardContent className="py-4 px-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-full bg-warning-subtle text-warning-fg flex items-center justify-center shrink-0">
+                <CalendarClock className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">
+                  <span className="font-mono tabular-nums">
+                    {sessionSummary.pendingRequests}
+                  </span>{' '}
+                  pending session request
+                  {sessionSummary.pendingRequests === 1 ? '' : 's'}
+                </p>
+                <p className="text-xs text-muted">
+                  Confirm or decline incoming 1-on-1 mentoring requests before they expire.
+                </p>
+              </div>
+            </div>
+            <Link to="/sessions?tab=requests" className="shrink-0">
+              <Button type="button" variant="primary" size="sm">
+                <span>Review requests</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
+      {nextSession && (
+        <Card variant="raised">
+          <CardContent className="py-5 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="h-10 w-10 rounded-full bg-accent-subtle text-accent-text flex items-center justify-center shrink-0 mt-0.5">
+                <CalendarClock className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="flex flex-col gap-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-accent-text">
+                    Next session
+                  </span>
+                  <Badge
+                    variant={
+                      SESSION_STATUS_META[nextSession.status]?.variant || 'neutral'
+                    }
+                  >
+                    {SESSION_STATUS_META[nextSession.status]?.label ||
+                      nextSession.status}
+                  </Badge>
+                  <span className="text-xs font-mono tabular-nums text-muted">
+                    {formatRelativeCountdown(nextSession.startsAt)}
+                  </span>
+                </div>
+                <h2 className="font-display text-base font-semibold text-foreground truncate">
+                  {nextSession.topic}
+                </h2>
+                <p className="text-xs text-muted">
+                  With{' '}
+                  <span className="font-medium text-foreground">
+                    {nextSessionOther?.name || 'Participant'}
+                  </span>
+                  {' · '}
+                  <span className="font-mono tabular-nums">
+                    {formatSessionDateTimeRange(
+                      nextSession.startsAt,
+                      nextSession.endsAt,
+                      viewerTimezone,
+                    )}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {canJoinNextSession && (
+                <a
+                  href={nextSession.meetingLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent-hover text-accent-foreground text-sm font-medium transition-colors"
+                >
+                  <span>Join meeting</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
+              <Link to="/sessions">
+                <Button type="button" variant="secondary" size="sm">
+                  <span>Open sessions</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {incomingPending > 0 && (

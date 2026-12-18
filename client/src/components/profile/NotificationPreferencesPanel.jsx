@@ -37,6 +37,13 @@ const CATEGORY_ROWS = [
     hasEmail: true,
   },
   {
+    key: 'sessions',
+    label: 'Sessions',
+    description: 'Mentoring session requests, confirmations, cancellations, and reminders.',
+    hasInApp: true,
+    hasEmail: true,
+  },
+  {
     key: 'messages',
     label: 'Messages',
     description: 'Email reminders when direct messages stay unread for 10+ minutes.',
@@ -68,6 +75,10 @@ function clonePrefs(prefs) {
       applications: {
         inApp: prefs.categories?.applications?.inApp !== false,
         email: prefs.categories?.applications?.email !== false,
+      },
+      sessions: {
+        inApp: prefs.categories?.sessions?.inApp !== false,
+        email: prefs.categories?.sessions?.email !== false,
       },
       messages: {
         email: prefs.categories?.messages?.email !== false,

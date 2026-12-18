@@ -16,12 +16,14 @@ import { useChatStore } from '../../store/chatStore';
 import { useConnectionStore } from '../../store/connectionStore';
 import { useJobStore } from '../../store/jobStore';
 import { useMatchStore } from '../../store/matchStore';
+import { useMentoringStore } from '../../store/mentoringStore';
 import { useNotificationStore } from '../../store/notificationStore';
 import { useOpportunityStore } from '../../store/opportunityStore';
 import { useProfileStore } from '../../store/profileStore';
 import { useProjectStore } from '../../store/projectStore';
 import { useResumeStore } from '../../store/resumeStore';
 import { useRoadmapStore } from '../../store/roadmapStore';
+import { useSessionStore } from '../../store/sessionStore';
 import { useToastStore } from '../../store/toastStore';
 import { useUiStore } from '../../store/uiStore';
 import { Avatar, Badge, Drawer, Dropdown, IconButton, Tooltip } from '../ui';
@@ -129,6 +131,8 @@ export function AppLayout({ children }) {
   const resetConnectionState = useConnectionStore((s) => s.resetConnectionState);
   const resetChatState = useChatStore((s) => s.resetChatState);
   const resetJobState = useJobStore((s) => s.resetJobState);
+  const resetMentoringState = useMentoringStore((s) => s.resetMentoringState);
+  const resetSessionState = useSessionStore((s) => s.resetSessionState);
   const resetOpportunityState = useOpportunityStore(
     (s) => s.resetOpportunityState,
   );
@@ -185,6 +189,8 @@ export function AppLayout({ children }) {
         resetConnectionState();
         resetChatState();
         resetJobState();
+        resetMentoringState();
+        resetSessionState();
         resetOpportunityState();
         resetApplicationState();
         resetNotificationState();
@@ -233,6 +239,8 @@ export function AppLayout({ children }) {
     resetConnectionState,
     resetChatState,
     resetJobState,
+    resetMentoringState,
+    resetSessionState,
     resetOpportunityState,
     resetApplicationState,
     resetNotificationState,
@@ -252,6 +260,8 @@ export function AppLayout({ children }) {
     resetConnectionState();
     resetChatState();
     resetJobState();
+    resetMentoringState();
+    resetSessionState();
     resetOpportunityState();
     resetApplicationState();
     resetNotificationState();

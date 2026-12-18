@@ -68,6 +68,7 @@ export const updatePreferencesSchema = z.object({
           connections: inAppEmailToggleSchema.optional(),
           learning: inAppEmailToggleSchema.optional(),
           applications: inAppEmailToggleSchema.optional(),
+          sessions: inAppEmailToggleSchema.optional(),
           messages: emailOnlyToggleSchema.optional(),
           system: inAppEmailToggleSchema.optional(),
         })

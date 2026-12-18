@@ -11,6 +11,7 @@ function buildEmailLayout({
   title,
   greetingName,
   bodyCopy,
+  extraLines = [],
   ctaLabel,
   ctaUrl,
   expiryNote,
@@ -20,6 +21,15 @@ function buildEmailLayout({
   const safeName = escapeHtml(greetingName);
   const safeTitle = escapeHtml(title);
   const safeBody = escapeHtml(bodyCopy);
+  const safeExtraHtml = Array.isArray(extraLines) && extraLines.length > 0
+    ? extraLines
+        .filter(Boolean)
+        .map(
+          (line) =>
+            `<div style="margin-top: 6px; font-size: 14px; color: #111216;">${escapeHtml(line)}</div>`,
+        )
+        .join('')
+    : '';
   const safeExpiry = expiryNote ? escapeHtml(expiryNote) : '';
   const resolvedFooter = footerHtml || escapeHtml(footerNote);
   const safeUrl = ctaUrl ? escapeHtml(ctaUrl) : '';
@@ -70,7 +80,7 @@ function buildEmailLayout({
             </tr>
             <tr>
               <td style="padding: 0 0 20px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; line-height: 24px; color: #111216;">
-                Hi ${safeName},<br /><br />${safeBody}
+                Hi ${safeName},<br /><br />${safeBody}${safeExtraHtml}
               </td>
             </tr>
             ${buttonRow}
@@ -185,16 +195,21 @@ export function notificationEmailTemplate({
   name,
   title,
   body,
+  extraLines = [],
   subject,
   ctaUrl,
   manageSettingsUrl,
   unsubscribeUrl,
 }) {
   const resolvedSubject = subject || title || 'New notification on SkillSync';
+  const cleanExtraLines = Array.isArray(extraLines)
+    ? extraLines.filter(Boolean)
+    : [];
   const htmlContent = buildEmailLayout({
     title: title || resolvedSubject,
     greetingName: name,
     bodyCopy: body,
+    extraLines: cleanExtraLines,
     ctaLabel: 'View on SkillSync',
     ctaUrl,
     footerHtml: buildNotificationFooterHtml({
@@ -209,6 +224,7 @@ export function notificationEmailTemplate({
     `Hi ${name},`,
     '',
     body,
+    ...(cleanExtraLines.length > 0 ? ['', ...cleanExtraLines] : []),
     '',
     `View on SkillSync: ${ctaUrl}`,
     '',

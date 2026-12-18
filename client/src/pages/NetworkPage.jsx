@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Ban,
+  CalendarClock,
   Check,
   EyeOff,
   MessageSquare,
@@ -30,8 +31,10 @@ import {
   SkeletonText,
   Tabs,
 } from '../components/ui';
+import { useAuthStore } from '../store/authStore';
 import { useConnectionStore } from '../store/connectionStore';
 import { useMatchStore } from '../store/matchStore';
+import { useSessionStore } from '../store/sessionStore';
 
 const VALID_TABS = new Set(['peers', 'mentors', 'requests', 'connections']);
 
@@ -499,16 +502,27 @@ function RequestsTab() {
 }
 
 function ConnectionsTab() {
+  const authUser = useAuthStore((s) => s.user);
   const accepted = useConnectionStore((s) => s.accepted);
   const blockedUsers = useConnectionStore((s) => s.blockedUsers);
   const acceptedStatus = useConnectionStore((s) => s.acceptedStatus);
   const remove = useConnectionStore((s) => s.remove);
   const block = useConnectionStore((s) => s.block);
   const unblock = useConnectionStore((s) => s.unblock);
+  const bookableMentorIds = useSessionStore((s) => s.bookableMentorIds);
+  const fetchBookableMentors = useSessionStore((s) => s.fetchBookableMentors);
 
   const [removeTarget, setRemoveTarget] = useState(null);
   const [blockTarget, setBlockTarget] = useState(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+
+  useEffect(() => {
+    if (authUser?.role === 'learner') {
+      fetchBookableMentors({ force: true }).catch(() => {});
+    }
+  }, [authUser?.role, fetchBookableMentors]);
+
+  const bookableSet = new Set(bookableMentorIds);
 
   const handleConfirmRemove = async () => {
     if (!removeTarget) return;
@@ -601,6 +615,21 @@ function ConnectionsTab() {
                       <span>Message</span>
                     </Button>
                   </Link>
+                  {authUser?.role === 'learner' &&
+                    conn.type === 'mentorship' &&
+                    conn.user?.id &&
+                    bookableSet.has(conn.user.id) && (
+                      <Link to={`/sessions/book/${conn.user.id}`}>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                        >
+                          <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>Book a session</span>
+                        </Button>
+                      </Link>
+                    )}
                   <Link to={`/u/${conn.user?.id}`}>
                     <Button
                       type="button"

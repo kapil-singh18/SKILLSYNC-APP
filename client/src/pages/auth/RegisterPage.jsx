@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, MailCheck } from 'lucide-react';
+import { Logo } from '../../components/layout/Logo';
 import {
   Button,
   Card,
@@ -125,6 +126,9 @@ export default function RegisterPage() {
   if (registeredState) {
     return (
       <div className="mx-auto max-w-md px-4 py-12 sm:py-20">
+        <div className="flex justify-center mb-6">
+          <Logo variant="stacked" size="md" />
+        </div>
         <Card variant="raised">
           <CardHeader>
             <div
@@ -187,6 +191,9 @@ export default function RegisterPage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-12 sm:py-20">
+      <div className="flex justify-center mb-6">
+        <Logo variant="stacked" size="md" />
+      </div>
       <Card variant="raised">
         <CardHeader>
           <CardTitle>Create your account</CardTitle>

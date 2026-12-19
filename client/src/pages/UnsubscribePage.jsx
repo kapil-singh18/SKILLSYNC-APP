@@ -78,7 +78,7 @@ export default function UnsubscribePage() {
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 {user ? (
-                  <Link to="/profile?tab=notifications">
+                  <Link to="/settings/notifications">
                     <Button type="button" variant="primary" size="sm">
                       Manage notification settings
                     </Button>
@@ -118,7 +118,7 @@ export default function UnsubscribePage() {
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 {user ? (
-                  <Link to="/profile?tab=notifications">
+                  <Link to="/settings/notifications">
                     <Button type="button" variant="primary" size="sm">
                       Manage notification settings
                     </Button>

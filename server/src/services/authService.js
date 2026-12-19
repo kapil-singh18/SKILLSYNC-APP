@@ -45,6 +45,10 @@ export function createAuthService({ emailService = defaultEmailService } = {}) {
         emailVerificationTokenHash: tokenHash,
         emailVerificationExpires: new Date(now.getTime() + VERIFICATION_TTL_MS),
         lastVerificationEmailAt: now,
+        onboarding: {
+          status: 'pending',
+          step: 0,
+        },
       });
 
       const emailResult = await emailService.sendVerificationEmail({

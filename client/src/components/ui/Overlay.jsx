@@ -2,8 +2,18 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { IconButton } from './Button';
 
+function getFocusableElements(container) {
+  if (!container) return [];
+  return Array.from(
+    container.querySelectorAll(
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => el instanceof HTMLElement && el.offsetParent !== null);
+}
+
 /**
- * Accessible modal dialog with Escape & backdrop dismissal.
+ * Accessible modal dialog with Escape, backdrop dismissal, focus trap, and focus restore.
+ * Keeps `onClose` in a ref so inline arrow callbacks never steal focus from inputs on re-render.
  */
 export function Modal({
   open,
@@ -17,6 +27,11 @@ export function Modal({
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -25,7 +40,27 @@ export function Modal({
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        onClose?.();
+        onCloseRef.current?.();
+        return;
+      }
+      if (event.key === 'Tab' && panelRef.current) {
+        const focusables = getFocusableElements(panelRef.current);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        } else if (!panelRef.current.contains(document.activeElement)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -36,22 +71,30 @@ export function Modal({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = prevOverflow;
-      if (prevActive instanceof HTMLElement) {
+      if (prevActive instanceof HTMLElement && prevActive.isConnected) {
         prevActive.focus();
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   const sizeClass =
-    size === 'sm' ? 'max-w-md' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg';
+    size === 'sm'
+      ? 'max-w-md'
+      : size === 'lg'
+        ? 'max-w-2xl'
+        : size === 'xl'
+          ? 'max-w-3xl'
+          : size === 'full'
+            ? 'max-w-4xl min-h-[85dvh]'
+            : 'max-w-lg';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-backdrop"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-backdrop overflow-y-auto"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose?.();
+        if (e.target === e.currentTarget) onCloseRef.current?.();
       }}
     >
       <div
@@ -61,10 +104,10 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
-        className={`w-full ${sizeClass} rounded-xl bg-surface-raised border border-border shadow-lg focus:outline-none`}
+        className={`w-full ${sizeClass} max-h-[92dvh] flex flex-col rounded-xl bg-surface-raised border border-border shadow-lg focus:outline-none`}
       >
-        <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b border-border-subtle">
-          <div className="flex flex-col gap-1">
+        <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b border-border-subtle shrink-0">
+          <div className="flex flex-col gap-1 min-w-0">
             {title && (
               <h2 id={titleId} className="font-display text-lg font-semibold text-foreground">
                 {title}
@@ -80,9 +123,9 @@ export function Modal({
             <X className="h-4 w-4" />
           </IconButton>
         </div>
-        <div className="px-6 py-5">{children}</div>
+        <div className="px-6 py-5 flex-1 overflow-y-auto">{children}</div>
         {footer && (
-          <div className="px-6 py-4 border-t border-border-subtle flex items-center justify-end gap-3">
+          <div className="px-6 py-4 border-t border-border-subtle flex items-center justify-end gap-3 shrink-0">
             {footer}
           </div>
         )}
@@ -92,7 +135,7 @@ export function Modal({
 }
 
 /**
- * Accessible slide-in drawer panel from left or right edge.
+ * Accessible slide-in drawer panel from left or right edge with focus trap & restore.
  */
 export function Drawer({
   open,
@@ -104,14 +147,40 @@ export function Drawer({
 }) {
   const titleId = useId();
   const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
+    const prevActive = document.activeElement;
     panelRef.current?.focus();
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        onClose?.();
+        onCloseRef.current?.();
+        return;
+      }
+      if (event.key === 'Tab' && panelRef.current) {
+        const focusables = getFocusableElements(panelRef.current);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        } else if (!panelRef.current.contains(document.activeElement)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -122,8 +191,11 @@ export function Drawer({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = prevOverflow;
+      if (prevActive instanceof HTMLElement && prevActive.isConnected) {
+        prevActive.focus();
+      }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -136,7 +208,7 @@ export function Drawer({
     <div
       className="fixed inset-0 z-50 bg-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose?.();
+        if (e.target === e.currentTarget) onCloseRef.current?.();
       }}
     >
       <div
@@ -159,18 +231,26 @@ export function Drawer({
             <X className="h-4 w-4" />
           </IconButton>
         </div>
-        <div className="flex-1 overflow-y-auto">{children}</div>
+        <div className="flex-1 overflow-y-auto sidebar-scroll">{children}</div>
       </div>
     </div>
   );
 }
 
 /**
- * Accessible dropdown menu triggered by a custom element.
+ * Accessible dropdown menu triggered by a custom element with keyboard arrow navigation & focus return.
  */
-export function Dropdown({ trigger, items = [], align = 'right' }) {
+export function Dropdown({
+  trigger,
+  items = [],
+  align = 'right',
+  placement = 'bottom',
+  header = null,
+}) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
+  const triggerWrapRef = useRef(null);
+  const menuRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -182,7 +262,10 @@ export function Dropdown({ trigger, items = [], align = 'right' }) {
     };
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         setOpen(false);
+        const btn = triggerWrapRef.current?.querySelector('button, a, [tabindex]');
+        if (btn instanceof HTMLElement) btn.focus();
       }
     };
 
@@ -194,9 +277,38 @@ export function Dropdown({ trigger, items = [], align = 'right' }) {
     };
   }, [open]);
 
+  const handleMenuKeyDown = (event) => {
+    const buttons = Array.from(
+      menuRef.current?.querySelectorAll('[role="menuitem"]:not([disabled])') || [],
+    );
+    if (buttons.length === 0) return;
+    const idx = buttons.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      buttons[(idx + 1) % buttons.length]?.focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      buttons[(idx - 1 + buttons.length) % buttons.length]?.focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      buttons[0]?.focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      buttons[buttons.length - 1]?.focus();
+    }
+  };
+
+  const placementClass =
+    placement === 'top'
+      ? `bottom-full mb-2 ${align === 'left' ? 'left-0' : 'right-0'}`
+      : placement === 'right-end'
+        ? 'left-full bottom-0 ml-2'
+        : `top-full mt-2 ${align === 'left' ? 'left-0' : 'right-0'}`;
+
   return (
     <div ref={containerRef} className="relative inline-flex">
       <div
+        ref={triggerWrapRef}
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -205,31 +317,48 @@ export function Dropdown({ trigger, items = [], align = 'right' }) {
       </div>
       {open && (
         <div
+          ref={menuRef}
           role="menu"
-          className={`absolute top-full mt-2 min-w-48 rounded-md bg-surface-raised border border-border shadow-md py-1.5 z-40 ${
-            align === 'left' ? 'left-0' : 'right-0'
-          }`}
+          onKeyDown={handleMenuKeyDown}
+          className={`absolute min-w-48 rounded-md bg-surface-raised border border-border shadow-md py-1.5 z-40 ${placementClass}`}
         >
-          {items.map((item) => (
-            <button
-              key={item.id || item.label}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => {
-                setOpen(false);
-                item.onClick?.();
-              }}
-              className={`w-full min-h-[40px] px-3.5 py-2 text-left text-sm flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-50 ${
-                item.danger
-                  ? 'text-danger-text hover:bg-danger-subtle'
-                  : 'text-foreground hover:bg-surface'
-              }`}
-            >
-              {item.icon && <span className="shrink-0" aria-hidden="true">{item.icon}</span>}
-              <span className="truncate">{item.label}</span>
-            </button>
-          ))}
+          {header && (
+            <div className="px-3.5 py-2 border-b border-border-subtle mb-1">
+              {header}
+            </div>
+          )}
+          {items.map((item, idx) =>
+            item.divider ? (
+              <div
+                key={`divider-${idx}`}
+                role="separator"
+                className="my-1 border-t border-border-subtle"
+              />
+            ) : (
+              <button
+                key={item.id || item.label}
+                type="button"
+                role="menuitem"
+                disabled={item.disabled}
+                onClick={() => {
+                  setOpen(false);
+                  item.onClick?.();
+                }}
+                className={`w-full min-h-[40px] px-3.5 py-2 text-left text-sm flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                  item.danger
+                    ? 'text-danger-text hover:bg-danger-subtle'
+                    : 'text-foreground hover:bg-surface'
+                }`}
+              >
+                {item.icon && (
+                  <span className="shrink-0" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                )}
+                <span className="truncate">{item.label}</span>
+              </button>
+            ),
+          )}
         </div>
       )}
     </div>

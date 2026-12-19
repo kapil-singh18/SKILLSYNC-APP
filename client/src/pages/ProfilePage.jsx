@@ -1,17 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  AlertCircle,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  LogOut,
-  Shield,
-} from 'lucide-react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ExternalLink } from 'lucide-react';
 import {
   AvatarUploader,
   AvailabilityGrid,
-  NotificationPreferencesPanel,
   SkillEditor,
   TagInput,
 } from '../components/profile';
@@ -35,7 +27,6 @@ import {
   Textarea,
 } from '../components/ui';
 import {
-  changePasswordClientSchema,
   mapApiValidationErrors,
   mapZodPathErrors,
   mentorFormSchema,
@@ -69,14 +60,7 @@ const FALLBACK_TIMEZONES = [
   'Pacific/Auckland',
 ];
 
-const VALID_TABS = new Set([
-  'profile',
-  'skills',
-  'availability',
-  'mentoring',
-  'notifications',
-  'account',
-]);
+const VALID_TABS = new Set(['profile', 'skills', 'availability', 'mentoring']);
 
 function getTimezoneOptions() {
   try {
@@ -178,8 +162,6 @@ export default function ProfilePage() {
   const activeTab = VALID_TABS.has(tabParam) ? tabParam : 'profile';
 
   const user = useAuthStore((s) => s.user);
-  const changePassword = useAuthStore((s) => s.changePassword);
-  const logoutAll = useAuthStore((s) => s.logoutAll);
 
   const profile = useProfileStore((s) => s.profile);
   const status = useProfileStore((s) => s.status);
@@ -209,23 +191,6 @@ export default function ProfilePage() {
   // Confirmations
   const [downgradeModalOpen, setDowngradeModalOpen] = useState(false);
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
-  const [logoutAllModalOpen, setLogoutAllModalOpen] = useState(false);
-  const [loggingOutAll, setLoggingOutAll] = useState(false);
-
-  // Password form state
-  const [pwForm, setPwForm] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
-  const [pwErrors, setPwErrors] = useState({});
-  const [pwFormError, setPwFormError] = useState('');
-  const [changingPw, setChangingPw] = useState(false);
-  const [showPasswords, setShowPasswords] = useState({
-    current: false,
-    next: false,
-    confirm: false,
-  });
 
   const timezones = useMemo(() => getTimezoneOptions(), []);
 
@@ -478,62 +443,19 @@ export default function ProfilePage() {
     }
   };
 
-  const handleChangePassword = async (event) => {
-    event.preventDefault();
-    setPwFormError('');
-    setPwErrors({});
-
-    const parsed = changePasswordClientSchema.safeParse(pwForm);
-    if (!parsed.success) {
-      setPwErrors(mapZodPathErrors(parsed.error));
-      return;
-    }
-
-    setChangingPw(true);
-    try {
-      await changePassword({
-        currentPassword: parsed.data.currentPassword,
-        newPassword: parsed.data.newPassword,
-      });
-      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      addToast({
-        variant: 'success',
-        title: 'Password updated',
-        description: 'All other active sessions were signed out.',
-      });
-    } catch (err) {
-      const apiFields = mapApiValidationErrors(err);
-      if (Object.keys(apiFields).length > 0) {
-        setPwErrors(apiFields);
-      }
-      setPwFormError(err.message || 'Could not change password.');
-    } finally {
-      setChangingPw(false);
-    }
-  };
-
-  const handleLogoutAll = async () => {
-    setLoggingOutAll(true);
-    try {
-      await logoutAll();
-      setLogoutAllModalOpen(false);
-      addToast({
-        variant: 'info',
-        title: 'Signed out everywhere',
-        description: 'All active sessions have been revoked.',
-      });
-      navigate('/login', { replace: true });
-    } finally {
-      setLoggingOutAll(false);
-    }
-  };
-
   const handleViewPublicProfile = (event) => {
     if (dirty) {
       event.preventDefault();
       setLeaveModalOpen(true);
     }
   };
+
+  if (tabParam === 'account') {
+    return <Navigate to="/settings/account" replace />;
+  }
+  if (tabParam === 'notifications') {
+    return <Navigate to="/settings/notifications" replace />;
+  }
 
   if (status === 'loading' && !draft) {
     return (
@@ -1117,220 +1039,14 @@ export default function ProfilePage() {
           </Card>
         ),
     },
-    {
-      value: 'account',
-      label: 'Account',
-      content: (
-        <div className="flex flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Matching visibility</CardTitle>
-              <CardDescription>
-                Control whether your profile is discoverable in peer and mentor recommendations.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pb-6">
-              <Switch
-                checked={draft.isDiscoverable}
-                onCheckedChange={(checked) =>
-                  setDraft((prev) => ({ ...prev, isDiscoverable: checked }))
-                }
-                label="Appear in matching"
-                description="Allow verified members to discover your profile in peer and mentor matching."
-              />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Shield className="h-4 w-4 text-accent-text" aria-hidden="true" />
-                <CardTitle>Change password</CardTitle>
-              </div>
-              <CardDescription>
-                Updating your password signs out all other active sessions and sends a security notice to {user.email}.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pb-6">
-              <form
-                onSubmit={handleChangePassword}
-                noValidate
-                className="flex flex-col gap-4 max-w-md"
-              >
-                {pwFormError && (
-                  <div
-                    role="alert"
-                    className="rounded-md bg-danger-subtle border border-danger/30 p-3.5 text-sm text-danger-text flex items-start gap-2.5"
-                  >
-                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>{pwFormError}</span>
-                  </div>
-                )}
-
-                <Input
-                  label="Current password"
-                  type={showPasswords.current ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={pwForm.currentPassword}
-                  error={pwErrors.currentPassword}
-                  disabled={changingPw}
-                  onChange={(e) => {
-                    setPwForm((prev) => ({
-                      ...prev,
-                      currentPassword: e.target.value,
-                    }));
-                    setPwErrors((prev) => ({
-                      ...prev,
-                      currentPassword: undefined,
-                    }));
-                  }}
-                  rightElement={
-                    <button
-                      type="button"
-                      aria-label={
-                        showPasswords.current
-                          ? 'Hide current password'
-                          : 'Show current password'
-                      }
-                      onClick={() =>
-                        setShowPasswords((prev) => ({
-                          ...prev,
-                          current: !prev.current,
-                        }))
-                      }
-                      className="inline-flex items-center justify-center h-8 w-8 rounded-sm text-muted hover:text-foreground cursor-pointer"
-                    >
-                      {showPasswords.current ? (
-                        <EyeOff className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </button>
-                  }
-                />
-
-                <Input
-                  label="New password"
-                  type={showPasswords.next ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  hint="At least 8 characters, including a letter and a number."
-                  value={pwForm.newPassword}
-                  error={pwErrors.newPassword}
-                  disabled={changingPw}
-                  onChange={(e) => {
-                    setPwForm((prev) => ({ ...prev, newPassword: e.target.value }));
-                    setPwErrors((prev) => ({ ...prev, newPassword: undefined }));
-                  }}
-                  rightElement={
-                    <button
-                      type="button"
-                      aria-label={
-                        showPasswords.next
-                          ? 'Hide new password'
-                          : 'Show new password'
-                      }
-                      onClick={() =>
-                        setShowPasswords((prev) => ({
-                          ...prev,
-                          next: !prev.next,
-                        }))
-                      }
-                      className="inline-flex items-center justify-center h-8 w-8 rounded-sm text-muted hover:text-foreground cursor-pointer"
-                    >
-                      {showPasswords.next ? (
-                        <EyeOff className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </button>
-                  }
-                />
-
-                <Input
-                  label="Confirm new password"
-                  type={showPasswords.confirm ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={pwForm.confirmPassword}
-                  error={pwErrors.confirmPassword}
-                  disabled={changingPw}
-                  onChange={(e) => {
-                    setPwForm((prev) => ({
-                      ...prev,
-                      confirmPassword: e.target.value,
-                    }));
-                    setPwErrors((prev) => ({
-                      ...prev,
-                      confirmPassword: undefined,
-                    }));
-                  }}
-                  rightElement={
-                    <button
-                      type="button"
-                      aria-label={
-                        showPasswords.confirm
-                          ? 'Hide confirm password'
-                          : 'Show confirm password'
-                      }
-                      onClick={() =>
-                        setShowPasswords((prev) => ({
-                          ...prev,
-                          confirm: !prev.confirm,
-                        }))
-                      }
-                      className="inline-flex items-center justify-center h-8 w-8 rounded-sm text-muted hover:text-foreground cursor-pointer"
-                    >
-                      {showPasswords.confirm ? (
-                        <EyeOff className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </button>
-                  }
-                />
-
-                <div className="pt-1">
-                  <Button type="submit" variant="primary" loading={changingPw}>
-                    Update password
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Active sessions</CardTitle>
-              <CardDescription>
-                Revoke all signed-in browsers and devices immediately. You will need to sign in again.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pb-6">
-              <Button
-                type="button"
-                variant="danger"
-                onClick={() => setLogoutAllModalOpen(true)}
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>Sign out everywhere</span>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      ),
-    },
-    {
-      value: 'notifications',
-      label: 'Notifications',
-      content: <NotificationPreferencesPanel />,
-    },
   ];
 
   return (
     <div className="mx-auto max-w-4xl flex flex-col gap-6 pb-20">
       <PageHeader
         eyebrow="Workspace"
-        title="Profile & Settings"
-        description="Manage your public profile, skills, availability, mentoring role, and account security."
+        title="Profile"
+        description="Manage your public profile, skills, availability, and mentoring role."
         action={
           <Link to={publicProfilePath} onClick={handleViewPublicProfile}>
             <Button type="button" variant="secondary" size="sm">
@@ -1448,36 +1164,6 @@ export default function ProfilePage() {
       >
         <p className="text-sm text-muted leading-relaxed">
           Opening your public profile now will discard edits that have not been saved.
-        </p>
-      </Modal>
-
-      <Modal
-        open={logoutAllModalOpen}
-        onClose={() => setLogoutAllModalOpen(false)}
-        title="Sign out of all devices?"
-        description="This immediately invalidates your current session token and all other active sessions."
-        footer={
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setLogoutAllModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              loading={loggingOutAll}
-              onClick={handleLogoutAll}
-            >
-              Sign out everywhere
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-muted leading-relaxed">
-          You will be redirected to the login page and will need to sign in again.
         </p>
       </Modal>
     </div>

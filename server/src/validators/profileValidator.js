@@ -200,3 +200,27 @@ export const userIdParamsSchema = z.object({
       .regex(/^[0-9a-fA-F]{24}$/, 'Invalid user identifier'),
   }),
 });
+
+export const updateOnboardingSchema = z.object({
+  body: z
+    .object({
+      status: z
+        .enum(['completed', 'skipped'], {
+          errorMap: () => ({
+            message: 'Onboarding status must be completed or skipped',
+          }),
+        })
+        .optional(),
+      step: z
+        .number({ invalid_type_error: 'Step must be a number' })
+        .int('Step must be a whole number')
+        .min(0, 'Step must be 0 or greater')
+        .max(10, 'Step cannot exceed 10')
+        .optional(),
+    })
+    .strict()
+    .refine(
+      (data) => data.status !== undefined || data.step !== undefined,
+      'Provide status or step to update onboarding',
+    ),
+});

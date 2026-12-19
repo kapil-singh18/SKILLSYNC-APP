@@ -139,7 +139,7 @@ export const FEATURE_SECTIONS = [
     headlineAccent: 'clear explanations',
     description:
       'Discover peers and mentors ranked by shared skills, goals, and availability, paired with concise explanations for every match. Send connection or mentorship requests and manage blocks safely.',
-    urlLabel: 'skillsync.app/network',
+    urlLabel: 'Network',
     visual: 'connect',
   },
   {
@@ -150,7 +150,7 @@ export const FEATURE_SECTIONS = [
     headlineAccent: 'steady progress',
     description:
       'Take structured skill assessments to verify what you know, then turn your target role and weekly schedule into a phased AI roadmap you can check off step by step.',
-    urlLabel: 'skillsync.app/roadmaps',
+    urlLabel: 'Roadmaps',
     visual: 'learn',
   },
   {
@@ -161,7 +161,7 @@ export const FEATURE_SECTIONS = [
     headlineAccent: 'team Kanban boards',
     description:
       'Move straight from discussion to execution with direct messages, public or private study rooms, and collaborative projects featuring drag-and-drop Kanban boards and linked team chat.',
-    urlLabel: 'skillsync.app/projects',
+    urlLabel: 'Projects',
     visual: 'build',
   },
   {
@@ -172,7 +172,7 @@ export const FEATURE_SECTIONS = [
     headlineAccent: 'mentor opportunities',
     description:
       'Analyze your PDF or DOCX resume (with contact details redacted before AI analysis), browse live job suggestions with fit scores and skill gaps, track external applications, and apply to mentor-posted openings.',
-    urlLabel: 'skillsync.app/jobs',
+    urlLabel: 'Jobs',
     visual: 'work',
   },
 ];

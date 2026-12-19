@@ -39,6 +39,9 @@
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+  --font-wordmark: var(--font-wordmark);
+  --color-logo-light: var(--logo-light);
+  --color-logo-deep: var(--logo-deep);
 
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
@@ -94,6 +97,33 @@
   background:
     radial-gradient(ellipse 60% 45% at 50% 35%, var(--color-hero-glow), transparent 70%),
     radial-gradient(ellipse 45% 35% at 35% 45%, var(--color-hero-glow-secondary), transparent 70%);
+}
+
+@font-face {
+  font-family: 'Bodoni Moda Fallback';
+  src: local('Georgia'), local('Times New Roman');
+  size-adjust: 97%;
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--color-border);
+  border-radius: 9999px;
 }
 
 @media (prefers-reduced-motion: reduce) {

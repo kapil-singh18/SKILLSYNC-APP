@@ -3086,6 +3086,33 @@
         ],
         "additionalProperties": false
       },
+      "profile_updateOnboardingSchema": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "completed",
+                  "skipped"
+                ]
+              },
+              "step": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "additionalProperties": false
+      },
       "profile_updateProfileSchema": {
         "type": "object",
         "properties": {
@@ -8974,6 +9001,64 @@
         ]
       }
     },
+    "/api/dashboard/summary": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "GET /api/dashboard/summary",
+        "description": "Auth requirement: verified. Standard envelope responses.",
+        "x-auth-level": "verified",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response wrapped in the standard SkillSync envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiSuccessEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Email verification required or insufficient role/permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -11465,6 +11550,64 @@
           "Profile"
         ],
         "summary": "POST /api/profile/avatar",
+        "description": "Auth requirement: verified. Standard envelope responses.",
+        "x-auth-level": "verified",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response wrapped in the standard SkillSync envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiSuccessEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, expired, or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Email verification required or insufficient role/permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/profile/onboarding": {
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "PATCH /api/profile/onboarding",
         "description": "Auth requirement: verified. Standard envelope responses.",
         "x-auth-level": "verified",
         "parameters": [],
@@ -15099,6 +15242,7 @@
     "PATCH /api/opportunities/:id/status",
     "PUT /api/profile",
     "POST /api/profile/avatar",
+    "PATCH /api/profile/onboarding",
     "PUT /api/profile/role",
     "POST /api/projects",
     "PATCH /api/projects/:id",

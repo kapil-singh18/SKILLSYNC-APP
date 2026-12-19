@@ -1,6 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#0E7490" />
-  <path d="M9 19.5c0-2.5 2-4.5 4.5-4.5h5c2.5 0 4.5-2 4.5-4.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" />
-  <circle cx="10.5" cy="20.5" r="2.2" fill="#FFFFFF" />
-  <circle cx="21.5" cy="11.5" r="2.2" fill="#FFFFFF" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <style>
+    .logo-light { fill: #0E7490; }
+    .logo-deep { fill: #084C5E; }
+    @media (prefers-color-scheme: dark) {
+      .logo-light { fill: #2EB5D1; }
+      .logo-deep { fill: #136A80; }
+    }
+  </style>
+  <defs>
+    <clipPath id="globe-clip">
+      <circle cx="50" cy="50" r="44" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#globe-clip)">
+    <g transform="rotate(-20 50 50)">
+      <path class="logo-deep" opacity="0.55" d="M12 31 C30 19, 70 19, 88 31 C70 25, 30 25, 12 31 Z" />
+      <path class="logo-light" opacity="0.96" d="M7 42 C28 24, 72 24, 93 42 C72 34, 28 34, 7 42 Z" />
+      <path class="logo-deep" opacity="0.88" d="M6 54 C28 36, 72 36, 94 54 C72 47, 28 47, 6 54 Z" />
+      <path class="logo-light" opacity="0.98" d="M8 67 C29 50, 71 50, 92 67 C71 60, 29 60, 8 67 Z" />
+      <path class="logo-deep" opacity="0.72" d="M15 79 C32 66, 68 66, 85 79 C68 74, 32 74, 15 79 Z" />
+    </g>
+  </g>
 </svg>

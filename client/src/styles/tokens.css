@@ -4,6 +4,7 @@
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-wordmark: 'Bodoni Moda', 'Bodoni Moda Fallback', Didot, 'Bodoni MT', Georgia, serif;
 
   --text-display: clamp(2.35rem, 4.5vw, 3.75rem);
   --text-h1: clamp(1.875rem, 3vw, 2.625rem);
@@ -45,6 +46,8 @@
   --color-accent-fg: #FFFFFF;
   --color-accent-text: #0E7490;
   --color-accent-subtle: rgba(14, 116, 144, 0.1);
+  --logo-light: #0E7490;
+  --logo-deep: #084C5E;
 
   --color-success: #15803D;
   --color-success-fg: #15803D;
@@ -88,6 +91,8 @@
   --color-accent-fg: #091114;
   --color-accent-text: #3CC2DE;
   --color-accent-subtle: rgba(46, 181, 209, 0.14);
+  --logo-light: #2EB5D1;
+  --logo-deep: #136A80;
 
   --color-success: #22C55E;
   --color-success-fg: #4ADE80;

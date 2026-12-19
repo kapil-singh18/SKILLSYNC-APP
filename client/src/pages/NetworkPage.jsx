@@ -139,10 +139,10 @@ function DiscoverTab({ mode }) {
             </span>
           </div>
           <Link
-            to="/profile?tab=account"
+            to="/settings/privacy"
             className="text-xs font-medium text-accent-text hover:underline whitespace-nowrap"
           >
-            Enable in Profile settings
+            Enable in Privacy settings
           </Link>
         </div>
       )}

@@ -82,7 +82,7 @@ export function OpportunityFormModal({
   if (!open) return null;
   return (
     <OpportunityFormInner
-      key={`${mode}:${initialData?.id || 'new'}:${initialData?.version ?? 0}`}
+      key={`${mode}:${initialData?.id || 'new'}`}
       open={open}
       mode={mode}
       initialData={initialData}

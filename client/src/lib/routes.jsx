@@ -8,16 +8,16 @@ import {
   FileText,
   FolderKanban,
   LayoutDashboard,
-  Map,
+  Map as MapIcon,
   MessageSquare,
   Shield,
-  User,
   Users,
 } from 'lucide-react';
 
 const LandingPage = lazy(() => import('../pages/LandingPage'));
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
+const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const PublicProfilePage = lazy(() => import('../pages/PublicProfilePage'));
 const AssessmentsPage = lazy(() => import('../pages/AssessmentsPage'));
 const AssessmentAttemptPage = lazy(() => import('../pages/AssessmentAttemptPage'));
@@ -49,12 +49,80 @@ const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
 const AdminPage = lazy(() => import('../pages/AdminPage'));
 
 /**
+ * Grouped sidebar navigation definitions.
+ * Top-level order: Dashboard, Network, Collaborate, Learn, Career, (Admin for admins only).
+ */
+export const navGroupDefinitions = [
+  {
+    id: 'network',
+    label: 'Network',
+    icon: Users,
+    order: 2,
+    extraItems: [
+      {
+        id: 'network-discover',
+        label: 'Discover',
+        to: '/network',
+        matchPath: '/network',
+        matchTab: 'discover',
+        isDefaultTab: true,
+        order: 1,
+      },
+      {
+        id: 'network-requests',
+        label: 'Requests',
+        to: '/network?tab=requests',
+        matchPath: '/network',
+        matchTab: 'requests',
+        badgeKey: 'incomingPending',
+        badgeLabel: 'incoming requests',
+        order: 2,
+      },
+      {
+        id: 'network-connections',
+        label: 'Connections',
+        to: '/network?tab=connections',
+        matchPath: '/network',
+        matchTab: 'connections',
+        order: 3,
+      },
+    ],
+  },
+  {
+    id: 'collaborate',
+    label: 'Collaborate',
+    icon: MessageSquare,
+    order: 3,
+  },
+  {
+    id: 'learn',
+    label: 'Learn',
+    icon: MapIcon,
+    order: 4,
+  },
+  {
+    id: 'career',
+    label: 'Career',
+    icon: Briefcase,
+    order: 5,
+  },
+];
+
+/**
  * Central route registry.
  * Sidebar navigation is generated strictly from entries with layout === 'app' and nav.enabled === true.
  */
 export const routeRegistry = [
   {
     path: '/',
+    element: LandingPage,
+    layout: 'public',
+    guard: 'home',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/welcome',
     element: LandingPage,
     layout: 'public',
     guard: 'none',
@@ -127,6 +195,7 @@ export const routeRegistry = [
       label: 'Dashboard',
       icon: LayoutDashboard,
       enabled: true,
+      order: 1,
     },
   },
   {
@@ -135,11 +204,23 @@ export const routeRegistry = [
     layout: 'app',
     guard: 'protected',
     enabled: true,
-    nav: {
-      label: 'Profile',
-      icon: User,
-      enabled: true,
-    },
+    nav: null,
+  },
+  {
+    path: '/settings',
+    element: SettingsPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
+  },
+  {
+    path: '/settings/:section',
+    element: SettingsPage,
+    layout: 'app',
+    guard: 'protected',
+    enabled: true,
+    nav: null,
   },
   {
     path: '/assessments',
@@ -150,6 +231,8 @@ export const routeRegistry = [
     nav: {
       label: 'Assessments',
       icon: Award,
+      group: 'learn',
+      order: 2,
       enabled: true,
     },
   },
@@ -177,7 +260,9 @@ export const routeRegistry = [
     enabled: true,
     nav: {
       label: 'Roadmaps',
-      icon: Map,
+      icon: MapIcon,
+      group: 'learn',
+      order: 1,
       enabled: true,
     },
   },
@@ -198,6 +283,8 @@ export const routeRegistry = [
     nav: {
       label: 'Projects',
       icon: FolderKanban,
+      group: 'collaborate',
+      order: 2,
       enabled: true,
     },
   },
@@ -218,6 +305,8 @@ export const routeRegistry = [
     nav: {
       label: 'Resume',
       icon: FileText,
+      group: 'career',
+      order: 1,
       enabled: true,
     },
   },
@@ -238,6 +327,8 @@ export const routeRegistry = [
     nav: {
       label: 'Jobs',
       icon: Briefcase,
+      group: 'career',
+      order: 2,
       enabled: true,
     },
   },
@@ -250,6 +341,8 @@ export const routeRegistry = [
     nav: {
       label: 'Opportunities',
       icon: Compass,
+      group: 'career',
+      order: 3,
       enabled: true,
     },
   },
@@ -278,6 +371,8 @@ export const routeRegistry = [
     nav: {
       label: 'Applications',
       icon: ClipboardList,
+      group: 'career',
+      order: 4,
       enabled: true,
     },
   },
@@ -290,6 +385,8 @@ export const routeRegistry = [
     nav: {
       label: 'Network',
       icon: Users,
+      group: 'network',
+      hiddenInGroup: true,
       enabled: true,
     },
   },
@@ -302,6 +399,8 @@ export const routeRegistry = [
     nav: {
       label: 'Sessions',
       icon: CalendarClock,
+      group: 'learn',
+      order: 3,
       enabled: true,
     },
   },
@@ -322,6 +421,10 @@ export const routeRegistry = [
     nav: {
       label: 'Chat',
       icon: MessageSquare,
+      group: 'collaborate',
+      order: 1,
+      badgeKey: 'chatUnread',
+      badgeLabel: 'unread messages',
       enabled: true,
     },
   },
@@ -359,20 +462,103 @@ export const routeRegistry = [
     nav: {
       label: 'Admin',
       icon: Shield,
+      order: 6,
       enabled: true,
       roles: ['admin'],
     },
   },
 ];
 
+export function isRouteEnabledForRole(route, userRole) {
+  if (!route || route.layout !== 'app' || !route.enabled || !route.nav?.enabled) {
+    return false;
+  }
+  if (Array.isArray(route.nav.roles) && route.nav.roles.length > 0) {
+    return Boolean(userRole && route.nav.roles.includes(userRole));
+  }
+  return true;
+}
+
 export function getEnabledAppNavRoutes(userRole) {
-  return routeRegistry.filter((route) => {
-    if (route.layout !== 'app' || !route.enabled || !route.nav?.enabled) {
-      return false;
+  return routeRegistry.filter((route) => isRouteEnabledForRole(route, userRole));
+}
+
+/**
+ * Returns top-level sidebar entries (5 for learners/mentors, 6 for admins):
+ * Dashboard, Network, Collaborate, Learn, Career, Admin (admins only).
+ */
+export function getSidebarNavTree(userRole) {
+  const enabledRoutes = getEnabledAppNavRoutes(userRole);
+  const groupItemsMap = new globalThis.Map();
+
+  for (const def of navGroupDefinitions) {
+    groupItemsMap.set(def.id, []);
+  }
+
+  const standalone = [];
+
+  for (const route of enabledRoutes) {
+    const groupId = route.nav.group;
+    if (groupId && groupItemsMap.has(groupId)) {
+      if (!route.nav.hiddenInGroup) {
+        groupItemsMap.get(groupId).push({
+          id: route.path,
+          label: route.nav.label,
+          to: route.path,
+          matchPath: route.path,
+          icon: route.nav.icon,
+          badgeKey: route.nav.badgeKey || null,
+          badgeLabel: route.nav.badgeLabel || '',
+          order: route.nav.order ?? 99,
+        });
+      }
+    } else {
+      standalone.push({
+        type: 'link',
+        id: route.path,
+        label: route.nav.label,
+        to: route.path,
+        matchPath: route.path,
+        icon: route.nav.icon,
+        badgeKey: route.nav.badgeKey || null,
+        badgeLabel: route.nav.badgeLabel || '',
+        order: route.nav.order ?? 99,
+      });
     }
-    if (Array.isArray(route.nav.roles) && route.nav.roles.length > 0) {
-      return Boolean(userRole && route.nav.roles.includes(userRole));
+  }
+
+  const groups = [];
+  for (const def of navGroupDefinitions) {
+    const enabledForGroup = enabledRoutes.filter(
+      (r) => r.nav.group === def.id,
+    );
+    if (enabledForGroup.length === 0) continue;
+
+    const children = [...(groupItemsMap.get(def.id) || [])];
+    if (Array.isArray(def.extraItems)) {
+      const allowedPaths = new Set(enabledForGroup.map((r) => r.path));
+      for (const extra of def.extraItems) {
+        if (allowedPaths.has(extra.matchPath)) {
+          children.push({ ...extra });
+        }
+      }
     }
-    return true;
-  });
+
+    children.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+
+    if (children.length > 0) {
+      groups.push({
+        type: 'group',
+        id: def.id,
+        label: def.label,
+        icon: def.icon,
+        order: def.order ?? 99,
+        children,
+      });
+    }
+  }
+
+  return [...standalone, ...groups].sort(
+    (a, b) => (a.order ?? 99) - (b.order ?? 99),
+  );
 }

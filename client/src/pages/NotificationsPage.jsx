@@ -162,7 +162,7 @@ export default function NotificationsPage() {
         description="Stay updated on connection requests, verified skills, completed roadmaps, and account updates."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Link to="/profile?tab=notifications">
+            <Link to="/settings/notifications">
               <Button type="button" variant="secondary" size="sm">
                 <Settings className="h-4 w-4" aria-hidden="true" />
                 <span>Preferences</span>

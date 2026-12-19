@@ -283,7 +283,7 @@ export function RoomInfoDrawer({ open, onClose, roomId }) {
           {/* Room header metadata */}
           {editing ? (
             <EditRoomForm
-              key={`${room.id}-${room.updatedAt}`}
+              key={room.id}
               room={room}
               onDone={() => setEditing(false)}
             />

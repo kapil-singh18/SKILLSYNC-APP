@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { Logo } from '../../components/layout/Logo';
 import {
   Button,
   Card,
@@ -80,6 +81,9 @@ export default function ResetPasswordPage() {
   if (tokenInvalid) {
     return (
       <div className="mx-auto max-w-md px-4 py-12 sm:py-20">
+        <div className="flex justify-center mb-6">
+          <Logo variant="stacked" size="md" />
+        </div>
         <Card variant="raised">
           <CardHeader>
             <div
@@ -109,6 +113,9 @@ export default function ResetPasswordPage() {
   if (succeeded) {
     return (
       <div className="mx-auto max-w-md px-4 py-12 sm:py-20">
+        <div className="flex justify-center mb-6">
+          <Logo variant="stacked" size="md" />
+        </div>
         <Card variant="raised">
           <CardHeader>
             <div
@@ -136,6 +143,9 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-12 sm:py-20">
+      <div className="flex justify-center mb-6">
+        <Logo variant="stacked" size="md" />
+      </div>
       <Card variant="raised">
         <CardHeader>
           <CardTitle>Choose a new password</CardTitle>

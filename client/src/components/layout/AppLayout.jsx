@@ -1,20 +1,13 @@
-import { useEffect } from 'react';
-import {
-  ChevronDown,
-  LogOut,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  User,
-} from 'lucide-react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { getEnabledAppNavRoutes } from '../../lib/routes';
+import { useEffect, useRef } from 'react';
+import { ChevronDown, PanelLeft, Settings, User } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAdminStore } from '../../store/adminStore';
 import { useApplicationStore } from '../../store/applicationStore';
 import { useAssessmentStore } from '../../store/assessmentStore';
 import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
 import { useConnectionStore } from '../../store/connectionStore';
+import { useDashboardStore } from '../../store/dashboardStore';
 import { useJobStore } from '../../store/jobStore';
 import { useMatchStore } from '../../store/matchStore';
 import { useMentoringStore } from '../../store/mentoringStore';
@@ -27,94 +20,34 @@ import { useRoadmapStore } from '../../store/roadmapStore';
 import { useSessionStore } from '../../store/sessionStore';
 import { useToastStore } from '../../store/toastStore';
 import { useUiStore } from '../../store/uiStore';
+import { OnboardingModal } from '../onboarding/OnboardingModal';
 import { Avatar, Badge, Drawer, Dropdown, IconButton, Tooltip } from '../ui';
 import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { NotificationBell } from './NotificationBell';
-import { ThemeToggle } from './ThemeToggle';
+import { SidebarNavList } from './SidebarNavList';
+import { SidebarUserMenu } from './SidebarUserMenu';
 
 const FOCUS_REFRESH_THROTTLE_MS = 30 * 1000;
 let lastFocusRefreshAt = 0;
 
-function SidebarNavList({
-  collapsed = false,
-  onNavigate,
-  incomingPending = 0,
-  chatUnread = 0,
-  userRole = '',
-}) {
-  const navRoutes = getEnabledAppNavRoutes(userRole);
-
-  return (
-    <nav aria-label="Workspace navigation" className="flex flex-col gap-1 p-3">
-      {navRoutes.map((route) => {
-        const Icon = route.nav.icon;
-        const showNetworkBadge =
-          route.path === '/network' && incomingPending > 0;
-        const showChatBadge = route.path === '/chat' && chatUnread > 0;
-        const badgeCount = showNetworkBadge
-          ? incomingPending
-          : showChatBadge
-            ? chatUnread
-            : 0;
-        const badgeLabel = showNetworkBadge
-          ? `${incomingPending} incoming requests`
-          : `${chatUnread} unread messages`;
-
-        const link = (
-          <NavLink
-            key={route.path}
-            to={route.path}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              `flex items-center gap-3 min-h-[44px] rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
-                collapsed ? 'justify-center px-0 relative' : ''
-              } ${
-                isActive
-                  ? 'bg-accent-subtle text-accent-text'
-                  : 'text-muted hover:text-foreground hover:bg-surface'
-              }`
-            }
-          >
-            {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
-            {!collapsed && (
-              <span className="truncate flex-1">{route.nav.label}</span>
-            )}
-            {!collapsed && badgeCount > 0 && (
-              <Badge
-                variant="accent"
-                className="font-mono tabular-nums"
-                aria-label={badgeLabel}
-              >
-                {badgeCount}
-              </Badge>
-            )}
-            {collapsed && badgeCount > 0 && (
-              <span className="sr-only">({badgeLabel})</span>
-            )}
-          </NavLink>
-        );
-
-        if (collapsed) {
-          return (
-            <Tooltip
-              key={route.path}
-              content={
-                badgeCount > 0
-                  ? `${route.nav.label} (${badgeCount})`
-                  : route.nav.label
-              }
-              side="right"
-            >
-              {link}
-            </Tooltip>
-          );
-        }
-
-        return link;
-      })}
-    </nav>
-  );
+function resetAllDomainStores() {
+  useProfileStore.getState().resetProfileState();
+  useProjectStore.getState().resetProjectState();
+  useResumeStore.getState().resetResumeState();
+  useAssessmentStore.getState().resetAssessmentState();
+  useRoadmapStore.getState().resetRoadmapState();
+  useMatchStore.getState().resetMatchState();
+  useConnectionStore.getState().resetConnectionState();
+  useChatStore.getState().resetChatState();
+  useJobStore.getState().resetJobState();
+  useMentoringStore.getState().resetMentoringState();
+  useSessionStore.getState().resetSessionState();
+  useOpportunityStore.getState().resetOpportunityState();
+  useApplicationStore.getState().resetApplicationState();
+  useNotificationStore.getState().resetNotificationState();
+  useAdminStore.getState().resetAdminState();
+  useDashboardStore.getState().resetDashboardState();
 }
 
 export function AppLayout({ children }) {
@@ -122,29 +55,11 @@ export function AppLayout({ children }) {
   const toggleSidebarCollapsed = useUiStore((s) => s.toggleSidebarCollapsed);
   const mobileSidebarOpen = useUiStore((s) => s.mobileSidebarOpen);
   const setMobileSidebarOpen = useUiStore((s) => s.setMobileSidebarOpen);
+  const tourOpen = useUiStore((s) => s.tourOpen);
+  const setTourOpen = useUiStore((s) => s.setTourOpen);
 
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
-  const resetProfileState = useProfileStore((s) => s.resetProfileState);
-  const resetProjectState = useProjectStore((s) => s.resetProjectState);
-  const resetResumeState = useResumeStore((s) => s.resetResumeState);
-  const resetAssessmentState = useAssessmentStore((s) => s.resetAssessmentState);
-  const resetRoadmapState = useRoadmapStore((s) => s.resetRoadmapState);
-  const resetMatchState = useMatchStore((s) => s.resetMatchState);
-  const resetConnectionState = useConnectionStore((s) => s.resetConnectionState);
-  const resetChatState = useChatStore((s) => s.resetChatState);
-  const resetJobState = useJobStore((s) => s.resetJobState);
-  const resetMentoringState = useMentoringStore((s) => s.resetMentoringState);
-  const resetSessionState = useSessionStore((s) => s.resetSessionState);
-  const resetOpportunityState = useOpportunityStore(
-    (s) => s.resetOpportunityState,
-  );
-  const resetApplicationState = useApplicationStore(
-    (s) => s.resetApplicationState,
-  );
-  const resetNotificationState = useNotificationStore(
-    (s) => s.resetNotificationState,
-  );
   const fetchNotificationUnreadCount = useNotificationStore(
     (s) => s.fetchUnreadCount,
   );
@@ -165,7 +80,15 @@ export function AppLayout({ children }) {
   const addToast = useToastStore((s) => s.addToast);
   const navigate = useNavigate();
   const location = useLocation();
+  const mainRef = useRef(null);
   const isChatRoute = location.pathname.startsWith('/chat');
+
+  // Scroll <main> back to top on route navigation
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!user?.id) {
@@ -183,21 +106,7 @@ export function AppLayout({ children }) {
     initRealtime({
       onAuthError: () => {
         lastFocusRefreshAt = 0;
-        resetProfileState();
-        resetProjectState();
-        resetResumeState();
-        resetAssessmentState();
-        resetRoadmapState();
-        resetMatchState();
-        resetConnectionState();
-        resetChatState();
-        resetJobState();
-        resetMentoringState();
-        resetSessionState();
-        resetOpportunityState();
-        resetApplicationState();
-        resetNotificationState();
-        useAdminStore.getState().resetAdminState();
+        resetAllDomainStores();
         logout();
         addToast({
           variant: 'warning',
@@ -234,20 +143,6 @@ export function AppLayout({ children }) {
     initNotificationRealtime,
     teardownRealtime,
     teardownNotificationRealtime,
-    resetProfileState,
-    resetProjectState,
-    resetResumeState,
-    resetAssessmentState,
-    resetRoadmapState,
-    resetMatchState,
-    resetConnectionState,
-    resetChatState,
-    resetJobState,
-    resetMentoringState,
-    resetSessionState,
-    resetOpportunityState,
-    resetApplicationState,
-    resetNotificationState,
     logout,
     addToast,
     navigate,
@@ -255,49 +150,84 @@ export function AppLayout({ children }) {
 
   const handleLogout = () => {
     lastFocusRefreshAt = 0;
-    resetProfileState();
-    resetProjectState();
-    resetResumeState();
-    resetAssessmentState();
-    resetRoadmapState();
-    resetMatchState();
-    resetConnectionState();
-    resetChatState();
-    resetJobState();
-    resetMentoringState();
-    resetSessionState();
-    resetOpportunityState();
-    resetApplicationState();
-    resetNotificationState();
-    useAdminStore.getState().resetAdminState();
+    setTourOpen(false);
+    resetAllDomainStores();
     logout();
     navigate('/', { replace: true });
   };
 
+  const sidebarToggleLabel = sidebarCollapsed
+    ? 'Expand sidebar'
+    : 'Collapse sidebar';
+
   return (
-    <div className="min-h-screen flex bg-background text-foreground">
+    <div className="h-[100dvh] w-full overflow-hidden flex bg-background text-foreground">
+      <a
+        href="#app-main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-accent focus:text-accent-foreground focus:shadow-md"
+      >
+        Skip to content
+      </a>
+
       {/* Desktop collapsible sidebar */}
       <aside
         aria-label="Sidebar"
-        className={`hidden lg:flex flex-col shrink-0 border-r border-border-subtle bg-surface transition-[width] duration-200 ${
+        className={`hidden lg:flex flex-col shrink-0 h-full border-r border-border-subtle bg-surface transition-[width] duration-200 ${
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
         <div
           className={`h-16 border-b border-border-subtle flex items-center shrink-0 ${
-            sidebarCollapsed ? 'justify-center px-2' : 'px-5'
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'
           }`}
         >
-          <Link
-            to="/dashboard"
-            aria-label="SkillSync dashboard"
-            className="inline-flex items-center min-h-[40px] rounded-md"
-          >
-            <Logo collapsed={sidebarCollapsed} />
-          </Link>
+          {sidebarCollapsed ? (
+            <Tooltip content={sidebarToggleLabel} side="right">
+              <button
+                type="button"
+                aria-label={sidebarToggleLabel}
+                aria-expanded={false}
+                onClick={toggleSidebarCollapsed}
+                className="group relative h-9 w-9 rounded-md inline-flex items-center justify-center hover:bg-surface-raised transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <span className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
+                  <Logo variant="mark" size="sm" />
+                </span>
+                <PanelLeft
+                  className="h-4 w-4 text-muted group-hover:text-foreground group-focus-visible:text-foreground absolute opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  aria-hidden="true"
+                />
+              </button>
+            </Tooltip>
+          ) : (
+            <>
+              <Link
+                to="/welcome"
+                aria-label="SkillSync overview"
+                className="inline-flex items-center min-h-[36px] rounded-md"
+              >
+                <Logo variant="inline" size="sm" />
+              </Link>
+              <Tooltip content={sidebarToggleLabel} side="right">
+                <button
+                  type="button"
+                  aria-label={sidebarToggleLabel}
+                  aria-expanded={true}
+                  onClick={toggleSidebarCollapsed}
+                  className="h-9 w-9 rounded-md inline-flex items-center justify-center text-muted hover:text-foreground hover:bg-surface-raised transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent shrink-0"
+                >
+                  <PanelLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </>
+          )}
         </div>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto sidebar-scroll">
           <SidebarNavList
             collapsed={sidebarCollapsed}
             incomingPending={incomingPending}
@@ -305,6 +235,12 @@ export function AppLayout({ children }) {
             userRole={user?.role || ''}
           />
         </div>
+
+        <SidebarUserMenu
+          user={user}
+          collapsed={sidebarCollapsed}
+          onLogout={handleLogout}
+        />
       </aside>
 
       {/* Mobile slide-in Drawer sidebar */}
@@ -314,52 +250,49 @@ export function AppLayout({ children }) {
         side="left"
         title="SkillSync"
       >
-        <SidebarNavList
-          collapsed={false}
-          incomingPending={incomingPending}
-          chatUnread={chatUnread}
-          userRole={user?.role || ''}
-          onNavigate={() => setMobileSidebarOpen(false)}
-        />
+        <div className="flex flex-col h-full">
+          <div className="flex-1 min-h-0 overflow-y-auto sidebar-scroll">
+            <SidebarNavList
+              collapsed={false}
+              incomingPending={incomingPending}
+              chatUnread={chatUnread}
+              userRole={user?.role || ''}
+              onNavigate={() => setMobileSidebarOpen(false)}
+            />
+          </div>
+          <SidebarUserMenu
+            user={user}
+            collapsed={false}
+            onLogout={handleLogout}
+            onNavigate={() => setMobileSidebarOpen(false)}
+          />
+        </div>
       </Drawer>
 
       {/* Main workspace column */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-16 border-b border-border-subtle bg-background/85 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-4">
+      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+        <header className="h-16 shrink-0 z-30 border-b border-border-subtle bg-background/85 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <IconButton
               aria-label="Open navigation menu"
-              className="lg:hidden"
+              className="lg:hidden h-9 w-9"
               onClick={() => setMobileSidebarOpen(true)}
             >
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </IconButton>
-
-            <IconButton
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden lg:inline-flex"
-              onClick={toggleSidebarCollapsed}
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <PanelLeftClose className="h-5 w-5" aria-hidden="true" />
-              )}
+              <PanelLeft className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
             {user && <GlobalSearch />}
             {user && <NotificationBell />}
-            <ThemeToggle />
             {user && (
               <Dropdown
                 align="right"
                 trigger={
                   <button
                     type="button"
-                    aria-label="Account menu"
-                    className="inline-flex items-center gap-2.5 min-h-[40px] pl-1.5 pr-2.5 py-1 rounded-md border border-border bg-surface-raised hover:bg-surface transition-colors duration-150 cursor-pointer"
+                    aria-label="Profile menu"
+                    className="inline-flex items-center gap-2 min-h-[38px] pl-1.5 pr-2.5 py-1 rounded-md border border-border bg-surface-raised hover:bg-surface transition-colors duration-150 cursor-pointer"
                   >
                     <Avatar
                       src={user.avatarUrl || ''}
@@ -378,16 +311,15 @@ export function AppLayout({ children }) {
                 items={[
                   {
                     id: 'profile',
-                    label: 'Profile & Settings',
+                    label: 'Profile',
                     icon: <User className="h-4 w-4" />,
                     onClick: () => navigate('/profile'),
                   },
                   {
-                    id: 'logout',
-                    label: 'Log out',
-                    icon: <LogOut className="h-4 w-4" />,
-                    danger: true,
-                    onClick: handleLogout,
+                    id: 'settings',
+                    label: 'Settings',
+                    icon: <Settings className="h-4 w-4" />,
+                    onClick: () => navigate('/settings'),
                   },
                 ]}
               />
@@ -396,15 +328,26 @@ export function AppLayout({ children }) {
         </header>
 
         <main
+          ref={mainRef}
+          id="app-main-content"
+          tabIndex={-1}
           className={
             isChatRoute
-              ? 'flex-1 w-full min-h-0 overflow-hidden'
-              : 'flex-1 w-full p-4 sm:p-6 lg:p-8'
+              ? 'flex-1 w-full min-h-0 overflow-hidden focus:outline-none'
+              : 'flex-1 w-full min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8 focus:outline-none'
           }
         >
           {children}
         </main>
       </div>
+
+      {tourOpen && (
+        <OnboardingModal
+          open={tourOpen}
+          tourOnly
+          onClose={() => setTourOpen(false)}
+        />
+      )}
     </div>
   );
 }

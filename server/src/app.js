@@ -88,6 +88,9 @@ export function createApp({
   docsRateLimitMax,
   exposeApiDocs,
   openApiSpecPath = DEFAULT_OPENAPI_PATH,
+  dashboardRateLimitMax,
+  dashboardSectionTimeoutMs,
+  dashboardSectionRunners,
 } = {}) {
   const app = express();
 
@@ -186,6 +189,9 @@ export function createApp({
       searchTypeRunners,
       adminRateLimitMax,
       auditWriter,
+      dashboardRateLimitMax,
+      dashboardSectionTimeoutMs,
+      dashboardSectionRunners,
     }),
   );
 

@@ -11,9 +11,7 @@ export function ProjectFormModal({
 }) {
   const isEdit = mode === 'edit' && Boolean(initialProject);
   if (!open) return null;
-  const resetKey = isEdit
-    ? `edit:${initialProject.id || ''}:${initialProject.version ?? ''}`
-    : 'create';
+  const resetKey = isEdit ? `edit:${initialProject.id || ''}` : 'create';
 
   return (
     <ProjectFormModalContent

@@ -35,7 +35,7 @@ export function TrackerModal({
   if (!open) return null;
   return (
     <TrackerModalInner
-      key={`${mode}:${item?.id || 'new'}:${item?.updatedAt || ''}`}
+      key={`${mode}:${item?.id || 'new'}`}
       open={open}
       mode={mode}
       item={item}

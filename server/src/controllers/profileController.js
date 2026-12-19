@@ -5,6 +5,7 @@ import {
   setAvatarForUser,
   switchUserRole,
   updateOwnProfile,
+  updateUserOnboarding,
 } from '../services/profileService.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/response.js';
@@ -23,6 +24,11 @@ export function createProfileController(uploadService = defaultUploadService) {
 
     switchRole: asyncHandler(async (req, res) => {
       const data = await switchUserRole(req.user, req.body);
+      return sendSuccess(res, data);
+    }),
+
+    updateOnboarding: asyncHandler(async (req, res) => {
+      const data = await updateUserOnboarding(req.user, req.body);
       return sendSuccess(res, data);
     }),
 

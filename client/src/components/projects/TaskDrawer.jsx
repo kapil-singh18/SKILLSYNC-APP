@@ -45,7 +45,7 @@ export function TaskDrawer({
   onDelete,
 }) {
   if (!open || !task) return null;
-  const resetKey = `${task.id}:${task.version ?? 0}`;
+  const resetKey = String(task.id);
   return (
     <TaskDrawerContent
       key={resetKey}

@@ -77,8 +77,9 @@ package.json     Root workspace runner (dev, lint, test, build, check)
 | `npm run dev` | Run server (`:5000`) and client (`:3000`) concurrently |
 | `npm run lint` | Run ESLint across both `client/src` and `server/{src,tests,scripts}` |
 | `npm test` | Run Jest/Supertest suite against `mongodb-memory-server` |
+| `npm run test:client` | Run client Vitest regression and component tests (jsdom) |
 | `npm run build` | Build the production client bundle into `client/dist` |
-| `npm run check` | Run `lint`, `test`, and `build` in sequence (fails on first error) |
+| `npm run check` | Run `lint`, `test`, `test:client`, and `build` in sequence (fails on first error) |
 | `npm --prefix server run seed:admin` | Idempotent admin account seed |
 | `npm --prefix server run seed:skills` | Idempotent skills catalog seed |
 | `npm --prefix server run docs:api` | Regenerate `docs/openapi.json` from router stack & Zod schemas |

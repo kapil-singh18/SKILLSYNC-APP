@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-ro
 import { registerUnauthorizedHandler } from './api/http';
 import {
   GuestRoute,
+  HomeLandingGate,
   ProtectedRoute,
   RoleRoute,
 } from './components/auth/RouteGuards';
@@ -17,6 +18,7 @@ import { useAdminStore } from './store/adminStore';
 import { useApplicationStore } from './store/applicationStore';
 import { useAuthStore } from './store/authStore';
 import { useChatStore } from './store/chatStore';
+import { useDashboardStore } from './store/dashboardStore';
 import { useJobStore } from './store/jobStore';
 import { useMentoringStore } from './store/mentoringStore';
 import { useNotificationStore } from './store/notificationStore';
@@ -34,6 +36,9 @@ function withLayout(layout, element) {
 }
 
 function withGuard(route, element) {
+  if (route.guard === 'home') {
+    return <HomeLandingGate>{element}</HomeLandingGate>;
+  }
   if (route.guard === 'protected') {
     return <ProtectedRoute>{element}</ProtectedRoute>;
   }
@@ -71,6 +76,7 @@ function AuthSessionBridge() {
       useResumeStore.getState().resetResumeState();
       useSessionStore.getState().resetSessionState();
       useAdminStore.getState().resetAdminState();
+      useDashboardStore.getState().resetDashboardState();
       logout();
       if (hadToken) {
         addToast({

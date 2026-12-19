@@ -6,6 +6,7 @@ import { uploadAvatarMiddleware } from '../middleware/upload.js';
 import validate from '../middleware/validate.js';
 import {
   switchRoleSchema,
+  updateOnboardingSchema,
   updateProfileSchema,
 } from '../validators/profileValidator.js';
 
@@ -22,6 +23,11 @@ export function createProfileRoutes({
   router.get('/', controller.getProfile);
   router.put('/', validate(updateProfileSchema), controller.updateProfile);
   router.put('/role', validate(switchRoleSchema), controller.switchRole);
+  router.patch(
+    '/onboarding',
+    validate(updateOnboardingSchema),
+    controller.updateOnboarding,
+  );
   router.post(
     '/avatar',
     avatarLimiter,

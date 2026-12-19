@@ -421,11 +421,12 @@
 
 ### API Route Groups (`/api/*`)
 
-All 21 mounted Express route groups (full generated inventory of 167 operations in `docs/openapi.json`, regenerated via `npm --prefix server run docs:api`):
+All 22 mounted Express route groups (full generated inventory of 169 operations in `docs/openapi.json`, regenerated via `npm --prefix server run docs:api`):
 
 - `/api/health` — liveness and MongoDB readiness checks
 - `/api/auth` — registration, login, logout, email verification, password reset
-- `/api/profile` — current user profile, avatar upload/delete
+- `/api/profile` — current user profile, avatar upload/delete, onboarding state (`PATCH /api/profile/onboarding`)
+- `/api/dashboard` — concurrency-capped live dashboard summary (`GET /api/dashboard/summary`, 30 req/min/user, per-section timeout & error isolation)
 - `/api/skills` — skill catalog/normalization
 - `/api/users` — public/peer user profiles
 - `/api/assessments` — timed/structured skill assessments and verified skills
@@ -448,10 +449,19 @@ All 21 mounted Express route groups (full generated inventory of 167 operations 
 
 ### Companion Release Documentation
 
-- `docs/openapi.json` — generated OpenAPI 3.0.3 spec (167 operations, 62 schema gaps)
+- `docs/openapi.json` — generated OpenAPI 3.0.3 spec (169 operations, 63 schema gaps)
 - `docs/ARCHITECTURE.md` — system architecture, request lifecycle, and Mongoose index summary
 - `docs/SECURITY.md` — dependency audit summary, auth/CORS/rate-limit posture, and CSP notes
 - `docs/DEPLOYMENT.md` — Atlas, Render, and Vercel deployment steps and smoke-test instructions
 - `docs/KNOWN_LIMITATIONS.md` — deferred items, stale comments, and audit/verification caveats
+- `docs/UX_AUDIT.md` — typing-bug root-cause audit and regression coverage
 
+---
 
+## Post-Launch Update 1: UX Overhaul
+
+- **Brand Logo & Wordmark:** Tilted orbital globe SVG (`Logo.jsx`) using design tokens only (no gradients), automatic 5-arc simplification below `32px`, `Bodoni Moda` subset wordmark (`SkillSync`), token-matched `favicon.svg` and `theme-color` metas.
+- **Typing-Bug Fixes:** Fixed `[open]`-only focus effects in `Overlay.jsx` (`Modal`/`Drawer`), removed mutable `.version`/`.updatedAt` keys in modal/drawer wrappers, enabled `react/no-unstable-nested-components` as an ESLint error, and added Vitest regression coverage.
+- **App Shell & Grouped Navigation:** Fixed `100dvh` viewport shell with independent `<main>` scrolling, single `PanelLeft` sidebar toggle, 5-entry grouped accordion navigation (`6` for admins, no `Profile` item), active `?tab=` matching, rolled-up badges, collapsed flyouts, and Claude-style footer user menu.
+- **Settings & Redirects:** Dedicated `/settings/:section` (`account`, `notifications`, `appearance`, `privacy`); removed `Account`/`Notifications` tabs from `ProfilePage` with redirects; top-right avatar menu contains only `Profile` and `Settings`; notification email settings link points to `/settings/notifications`. Authenticated `/` redirects to `/dashboard` via `SplashScreen`; `/welcome` renders the landing page with `noindex` and is excluded from `sitemap.xml`.
+- **Onboarding & Live Dashboard:** `User.onboarding` (`pending | completed | skipped`, legacy docs default to `completed` with no migration) paired with `PATCH /api/profile/onboarding` and a 5-step resumable/skippable `OnboardingModal` (plus tour-only replay). `GET /api/dashboard/summary` aggregates 9 base sections plus role-gated `mentorDesk`/`admin` in parallel with 4s timeouts, zero Gemini calls, and cached/saved-only jobs.

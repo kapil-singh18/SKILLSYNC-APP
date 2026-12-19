@@ -1,5 +1,6 @@
 import { Component } from 'react';
 import { Button, ErrorState } from '../ui';
+import { Logo } from './Logo';
 
 function isChunkLoadError(error) {
   const name = String(error?.name || '');
@@ -33,7 +34,8 @@ export class ErrorBoundary extends Component {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-6">
-          <div className="w-full max-w-lg">
+          <div className="w-full max-w-lg flex flex-col items-center gap-6">
+            <Logo variant="stacked" size="md" />
             <ErrorState
               title={
                 this.state.isChunkError

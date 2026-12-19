@@ -284,6 +284,25 @@ const userSchema = new mongoose.Schema(
       type: profileSchema,
       default: () => ({}),
     },
+    onboarding: {
+      type: new mongoose.Schema(
+        {
+          status: {
+            type: String,
+            enum: ['pending', 'completed', 'skipped'],
+            default: 'completed',
+          },
+          step: {
+            type: Number,
+            min: 0,
+            max: 10,
+            default: 0,
+          },
+        },
+        { _id: false },
+      ),
+      default: () => ({ status: 'completed', step: 0 }),
+    },
   },
   {
     timestamps: true,
@@ -296,6 +315,16 @@ userSchema.index({ 'profile.skills.key': 1 });
 userSchema.index({ 'profile.isDiscoverable': 1 });
 
 userSchema.methods.toSafeJSON = function toSafeJSON() {
+  const onboarding = this.onboarding || {};
+  const status =
+    onboarding.status === 'pending' ||
+    onboarding.status === 'completed' ||
+    onboarding.status === 'skipped'
+      ? onboarding.status
+      : 'completed';
+  const rawStep = typeof onboarding.step === 'number' ? onboarding.step : 0;
+  const step = Math.min(10, Math.max(0, Math.round(rawStep)));
+
   return {
     id: this._id.toString(),
     name: this.name,
@@ -304,6 +333,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     emailVerified: this.emailVerified,
     isActive: this.isActive,
     avatarUrl: this.profile?.avatar?.url || '',
+    onboarding: { status, step },
     lastLoginAt: this.lastLoginAt,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Logo } from '../../components/layout/Logo';
 import {
   Button,
   Card,
@@ -87,6 +88,9 @@ export default function VerifyEmailPage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-12 sm:py-20">
+      <div className="flex justify-center mb-6">
+        <Logo variant="stacked" size="md" />
+      </div>
       <Card variant="raised">
         {phase === 'loading' && (
           <CardContent className="py-12 flex flex-col items-center text-center gap-4">

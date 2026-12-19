@@ -283,11 +283,44 @@ function normalizeMentorPayload(incoming, existing = {}) {
   };
 }
 
+export function formatOnboarding(user) {
+  const onboarding = user?.onboarding || {};
+  const status =
+    onboarding.status === 'pending' ||
+    onboarding.status === 'completed' ||
+    onboarding.status === 'skipped'
+      ? onboarding.status
+      : 'completed';
+  const rawStep = typeof onboarding.step === 'number' ? onboarding.step : 0;
+  return {
+    status,
+    step: Math.min(10, Math.max(0, Math.round(rawStep))),
+  };
+}
+
 export function getOwnProfile(user) {
   return {
     user: user.toSafeJSON(),
     profile: formatOwnProfile(user),
+    onboarding: formatOnboarding(user),
     completeness: calculateCompleteness(user),
+  };
+}
+
+export async function updateUserOnboarding(user, payload) {
+  const current = formatOnboarding(user);
+  const nextStatus = payload.status !== undefined ? payload.status : current.status;
+  const nextStep = payload.step !== undefined ? payload.step : current.step;
+
+  user.onboarding = {
+    status: nextStatus,
+    step: nextStep,
+  };
+  await user.save();
+
+  return {
+    user: user.toSafeJSON(),
+    onboarding: formatOnboarding(user),
   };
 }
 

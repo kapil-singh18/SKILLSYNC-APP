@@ -134,7 +134,7 @@ export function NotificationBell() {
                 </Button>
               )}
               <Link
-                to="/profile?tab=notifications"
+                to="/settings/notifications"
                 onClick={() => setOpen(false)}
                 aria-label="Notification preferences"
                 className="inline-flex items-center justify-center h-8 w-8 rounded-md text-muted hover:text-foreground hover:bg-surface transition-colors"
@@ -226,7 +226,7 @@ export function NotificationBell() {
               View all
             </Link>
             <Link
-              to="/profile?tab=notifications"
+              to="/settings/notifications"
               onClick={() => setOpen(false)}
               className="text-xs text-muted hover:text-foreground py-1"
             >

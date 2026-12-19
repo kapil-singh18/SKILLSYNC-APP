@@ -25,7 +25,7 @@ export function createEmailService(provider = selectDefaultProvider()) {
   function buildNotificationUrls(userId) {
     const token = createUnsubscribeToken(userId);
     const unsubscribeUrl = `${baseClientUrl}/unsubscribe?token=${encodeURIComponent(token)}`;
-    const manageSettingsUrl = `${baseClientUrl}/profile?tab=notifications`;
+    const manageSettingsUrl = `${baseClientUrl}/settings/notifications`;
     return { unsubscribeUrl, manageSettingsUrl };
   }
 

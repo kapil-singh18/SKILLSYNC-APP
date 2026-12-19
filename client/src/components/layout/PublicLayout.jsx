@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAuthStore } from '../../store/authStore';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -14,6 +15,9 @@ const ANCHOR_LINKS = [
 const SUPPORT_EMAIL = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
 
 export function PublicLayout({ children }) {
+  const status = useAuthStore((s) => s.status);
+  const isAuthenticated = status === 'authenticated';
+
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <a
@@ -30,7 +34,7 @@ export function PublicLayout({ children }) {
             aria-label="SkillSync home"
             className="inline-flex items-center min-h-[40px] rounded-md whitespace-nowrap shrink-0"
           >
-            <Logo />
+            <Logo variant="inline" size="md" />
           </Link>
 
           <nav
@@ -50,18 +54,29 @@ export function PublicLayout({ children }) {
 
           <div className="flex items-center gap-2 shrink-0">
             <ThemeToggle />
-            <Link
-              to="/login"
-              className="inline-flex items-center justify-center min-h-[40px] px-3 sm:px-4 py-2 rounded-md text-sm font-medium bg-surface-raised border border-border text-foreground hover:bg-surface transition-colors duration-150 whitespace-nowrap shrink-0"
-            >
-              Log in
-            </Link>
-            <Link
-              to="/register"
-              className="inline-flex items-center justify-center min-h-[40px] px-3 sm:px-4 py-2 rounded-md text-sm font-medium bg-accent text-accent-foreground hover:bg-accent-hover shadow-sm transition-colors duration-150 whitespace-nowrap shrink-0"
-            >
-              Sign up
-            </Link>
+            {isAuthenticated ? (
+              <Link
+                to="/dashboard"
+                className="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-md text-sm font-medium bg-accent text-accent-foreground hover:bg-accent-hover shadow-sm transition-colors duration-150 whitespace-nowrap shrink-0"
+              >
+                Open dashboard
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center min-h-[40px] px-3 sm:px-4 py-2 rounded-md text-sm font-medium bg-surface-raised border border-border text-foreground hover:bg-surface transition-colors duration-150 whitespace-nowrap shrink-0"
+                >
+                  Log in
+                </Link>
+                <Link
+                  to="/register"
+                  className="inline-flex items-center justify-center min-h-[40px] px-3 sm:px-4 py-2 rounded-md text-sm font-medium bg-accent text-accent-foreground hover:bg-accent-hover shadow-sm transition-colors duration-150 whitespace-nowrap shrink-0"
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -71,31 +86,36 @@ export function PublicLayout({ children }) {
       </main>
 
       <footer className="border-t border-border-subtle bg-background">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-muted">
-          <Link
-            to="/terms"
-            className="hover:text-foreground transition-colors duration-150 min-h-[40px] inline-flex items-center px-2"
-          >
-            Terms
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
+          <Link to="/" aria-label="SkillSync home" className="inline-flex items-center">
+            <Logo variant="inline" size="sm" />
           </Link>
-          <span aria-hidden="true">·</span>
-          <Link
-            to="/privacy"
-            className="hover:text-foreground transition-colors duration-150 min-h-[40px] inline-flex items-center px-2"
-          >
-            Privacy
-          </Link>
-          {SUPPORT_EMAIL && (
-            <>
-              <span aria-hidden="true">·</span>
-              <a
-                href={`mailto:${SUPPORT_EMAIL}`}
-                className="hover:text-foreground transition-colors duration-150 min-h-[40px] inline-flex items-center px-2"
-              >
-                Contact
-              </a>
-            </>
-          )}
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <Link
+              to="/terms"
+              className="hover:text-foreground transition-colors duration-150 min-h-[40px] inline-flex items-center px-2"
+            >
+              Terms
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link
+              to="/privacy"
+              className="hover:text-foreground transition-colors duration-150 min-h-[40px] inline-flex items-center px-2"
+            >
+              Privacy
+            </Link>
+            {SUPPORT_EMAIL && (
+              <>
+                <span aria-hidden="true">·</span>
+                <a
+                  href={`mailto:${SUPPORT_EMAIL}`}
+                  className="hover:text-foreground transition-colors duration-150 min-h-[40px] inline-flex items-center px-2"
+                >
+                  Contact
+                </a>
+              </>
+            )}
+          </div>
         </div>
       </footer>
     </div>

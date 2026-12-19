@@ -606,4 +606,23 @@ export function createDocsLimiter(maxRequests = 60) {
   });
 }
 
+export function createDashboardSummaryLimiter(maxRequests = 30) {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many dashboard refresh requests. Please wait a moment.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

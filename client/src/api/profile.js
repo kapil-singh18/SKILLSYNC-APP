@@ -42,3 +42,8 @@ export async function getPublicProfileApi(id) {
   const { data } = await http.get(`/users/${encodeURIComponent(id)}`);
   return data.data;
 }
+
+export async function updateOnboardingApi(payload) {
+  const { data } = await http.patch('/profile/onboarding', payload);
+  return data.data;
+}

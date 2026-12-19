@@ -4,6 +4,7 @@ import {
   getProfileApi,
   getPublicProfileApi,
   switchRoleApi,
+  updateOnboardingApi,
   updateProfileApi,
   uploadAvatarApi,
 } from '../api/profile';
@@ -78,6 +79,14 @@ export const useProfileStore = create((set) => ({
     } finally {
       set({ switchingRole: false });
     }
+  },
+
+  updateOnboarding: async (payload) => {
+    const data = await updateOnboardingApi(payload);
+    if (data.user) {
+      useAuthStore.getState().syncUserSummary(data.user);
+    }
+    return data;
   },
 
   uploadAvatar: async (file) => {

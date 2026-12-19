@@ -4,6 +4,7 @@ import createAuthRoutes from './authRoutes.js';
 import createBlockRoutes from './blockRoutes.js';
 import createChatRoutes from './chatRoutes.js';
 import createConnectionRoutes from './connectionRoutes.js';
+import createDashboardRoutes from './dashboardRoutes.js';
 import createHealthRoutes from './healthRoutes.js';
 import createJobRoutes from './jobRoutes.js';
 import createMatchingRoutes from './matchingRoutes.js';
@@ -52,6 +53,9 @@ export function createApiRouter({
   searchTypeRunners,
   adminRateLimitMax,
   auditWriter,
+  dashboardRateLimitMax,
+  dashboardSectionTimeoutMs,
+  dashboardSectionRunners,
 } = {}) {
   const router = Router();
 
@@ -164,6 +168,14 @@ export function createApiRouter({
       emailService,
       adminRateLimitMax,
       auditWriter,
+    }),
+  );
+  router.use(
+    '/dashboard',
+    createDashboardRoutes({
+      dashboardRateLimitMax,
+      dashboardSectionTimeoutMs,
+      dashboardSectionRunners,
     }),
   );
 

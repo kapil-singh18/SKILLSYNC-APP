@@ -408,5 +408,50 @@
 12. **Module 12:** Applications tracker + mentor-posted opportunities _(Done)_
 13. **Module 13:** Mentor sessions _(Done)_
 14. **Module 14:** Global search + admin panel + real dashboard _(Done)_
-15. **Module 15:** Landing polish, hardening, tests, API docs, deployment
+15. **Module 15:** Landing polish, hardening, tests, API docs, deployment _(Done)_
+
+---
+
+## Module 15 Final Summary
+
+### Final Environment Variables
+
+- **Server (`server/.env.example`)**: `PORT`, `NODE_ENV`, `MONGO_URI`, `CLIENT_URL`, `LOG_LEVEL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `EMAIL_PROVIDER`, `BREVO_API_KEY`, `EMAIL_FROM_NAME`, `EMAIL_FROM_ADDRESS`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `ADZUNA_DEFAULT_COUNTRY`, `ADZUNA_TIMEOUT_MS`, `ENABLE_API_DOCS` (optional, default `false`).
+- **Client (`client/.env.example`)**: `VITE_API_URL`, `VITE_SUPPORT_EMAIL` (optional).
+
+### API Route Groups (`/api/*`)
+
+All 21 mounted Express route groups (full generated inventory of 167 operations in `docs/openapi.json`, regenerated via `npm --prefix server run docs:api`):
+
+- `/api/health` — liveness and MongoDB readiness checks
+- `/api/auth` — registration, login, logout, email verification, password reset
+- `/api/profile` — current user profile, avatar upload/delete
+- `/api/skills` — skill catalog/normalization
+- `/api/users` — public/peer user profiles
+- `/api/assessments` — timed/structured skill assessments and verified skills
+- `/api/roadmaps` — Gemini-powered learning roadmaps and milestone progress
+- `/api/matches` — AI-assisted peer and mentor matching
+- `/api/connections` — connection and mentorship request workflows
+- `/api/blocks` — user blocking
+- `/api/chat` — direct messages and study/project rooms
+- `/api/notifications` — in-app notifications, preferences, and email unsubscribe
+- `/api/projects` — team projects and Kanban board collaboration
+- `/api/resumes` — resume uploads, parsing, AI analysis, and skill import
+- `/api/jobs` — Adzuna live job discovery, fit scoring, skill gaps, saved jobs
+- `/api/opportunities` — mentor-posted opportunities and reports
+- `/api/applications` — personal application tracker and opportunity applications
+- `/api/mentoring` — mentor weekly availability and slot lookup
+- `/api/sessions` — 1:1 mentorship bookings, cancellations, and mentor notes
+- `/api/search` — global search across people, projects, opportunities, roadmaps, and saved jobs
+- `/api/admin` — user management, report moderation, and audit logs
+- `/api/docs` — rate-limited Swagger UI (enabled in non-production, gated behind `ENABLE_API_DOCS=true` in production)
+
+### Companion Release Documentation
+
+- `docs/openapi.json` — generated OpenAPI 3.0.3 spec (167 operations, 62 schema gaps)
+- `docs/ARCHITECTURE.md` — system architecture, request lifecycle, and Mongoose index summary
+- `docs/SECURITY.md` — dependency audit summary, auth/CORS/rate-limit posture, and CSP notes
+- `docs/DEPLOYMENT.md` — Atlas, Render, and Vercel deployment steps and smoke-test instructions
+- `docs/KNOWN_LIMITATIONS.md` — deferred items, stale comments, and audit/verification caveats
+
 

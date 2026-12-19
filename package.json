@@ -9,7 +9,8 @@
     "preview": "sh -c 'cd client && exec ../node_modules/.bin/vite preview --port=3000 --host=0.0.0.0'",
     "clean": "rm -rf client/dist dist server.js",
     "lint": "sh -c '(cd client && ../node_modules/.bin/eslint src) && (cd server && ../node_modules/.bin/eslint src tests scripts)'",
-    "test": "sh -c 'cd server && NODE_OPTIONS=--experimental-vm-modules exec ../node_modules/.bin/jest'"
+    "test": "sh -c 'cd server && NODE_OPTIONS=--experimental-vm-modules exec ../node_modules/.bin/jest'",
+    "check": "npm run lint && npm test && npm run build"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -54,8 +55,10 @@
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
+    "swagger-ui-express": "^5.0.1",
     "vite": "^8.3.0",
     "zod": "^4.6.7",
+    "zod-to-json-schema": "^3.25.2",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

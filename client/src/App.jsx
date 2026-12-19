@@ -1,5 +1,5 @@
 import { Suspense, useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { registerUnauthorizedHandler } from './api/http';
 import {
   GuestRoute,
@@ -88,10 +88,41 @@ function AuthSessionBridge() {
   return null;
 }
 
+const INDEXABLE_PUBLIC_PATHS = new Set(['/', '/terms', '/privacy']);
+
+function RouteSeoBridge() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const robotsContent = INDEXABLE_PUBLIC_PATHS.has(pathname)
+      ? 'index, follow'
+      : 'noindex, nofollow';
+
+    let robotsMeta = document.querySelector('meta[name="robots"]');
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.setAttribute('name', 'robots');
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.setAttribute('content', robotsContent);
+
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', `${window.location.origin}${pathname}`);
+  }, [pathname]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
+        <RouteSeoBridge />
         <AuthSessionBridge />
         <Suspense fallback={<PageSkeleton />}>
           <Routes>

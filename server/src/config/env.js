@@ -106,6 +106,13 @@ const envSchema = z
       .min(1000, 'ADZUNA_TIMEOUT_MS must be at least 1000ms')
       .max(60000, 'ADZUNA_TIMEOUT_MS cannot exceed 60000ms')
       .default(10000),
+    ENABLE_API_DOCS: z
+      .preprocess((val) => {
+        if (typeof val === 'boolean') return val;
+        if (typeof val === 'string') return val.trim().toLowerCase() === 'true';
+        return false;
+      }, z.boolean())
+      .default(false),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && data.EMAIL_PROVIDER !== 'brevo') {

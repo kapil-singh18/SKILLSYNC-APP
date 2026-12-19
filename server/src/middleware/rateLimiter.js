@@ -588,4 +588,22 @@ export function createAdminLimiter(maxRequests = 120) {
   });
 }
 
+export function createDocsLimiter(maxRequests = 60) {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many API documentation requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

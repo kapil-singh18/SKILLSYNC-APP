@@ -213,7 +213,8 @@ describe('Production Hardening: Proxy Trust, Rate Limits & Safe Logging', () => 
     expect(safe.message).not.toContain(fakeApiToken);
     expect(safe.stack).not.toContain('SuperSecret');
 
-    expect(redactSecrets('x-goog-api-key: my-key-123 xkeysib-abcdef')).toBe(
+    const fakeBrevoKey = ['xkeysib', 'abcdef'].join('-');
+    expect(redactSecrets(`x-goog-api-key: my-key-123 ${fakeBrevoKey}`)).toBe(
       'x-goog-api-key: [REDACTED] [REDACTED]',
     );
   });

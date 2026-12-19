@@ -3,15 +3,26 @@ import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 
 const ANCHOR_LINKS = [
+  { href: '/#how-it-works', label: 'How it works' },
   { href: '/#connect', label: 'Connect' },
   { href: '/#learn', label: 'Learn' },
   { href: '/#build', label: 'Build' },
   { href: '/#work', label: 'Work' },
+  { href: '/#faq', label: 'FAQ' },
 ];
+
+const SUPPORT_EMAIL = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
 
 export function PublicLayout({ children }) {
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-accent focus:text-accent-foreground focus:shadow-md"
+      >
+        Skip to content
+      </a>
+
       <header className="sticky top-0 z-40 h-16 border-b border-border-subtle bg-background/85 backdrop-blur-md">
         <div className="mx-auto max-w-7xl h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 sm:gap-8">
           <Link
@@ -24,7 +35,7 @@ export function PublicLayout({ children }) {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-muted"
+            className="hidden lg:flex items-center gap-6 text-sm font-medium text-muted"
           >
             {ANCHOR_LINKS.map((item) => (
               <a
@@ -55,10 +66,12 @@ export function PublicLayout({ children }) {
         </div>
       </header>
 
-      <main className="flex-1 w-full">{children}</main>
+      <main id="main-content" className="flex-1 w-full">
+        {children}
+      </main>
 
       <footer className="border-t border-border-subtle bg-background">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex items-center justify-center gap-6 text-xs text-muted">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-muted">
           <Link
             to="/terms"
             className="hover:text-foreground transition-colors duration-150 min-h-[40px] inline-flex items-center px-2"
@@ -72,6 +85,17 @@ export function PublicLayout({ children }) {
           >
             Privacy
           </Link>
+          {SUPPORT_EMAIL && (
+            <>
+              <span aria-hidden="true">·</span>
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="hover:text-foreground transition-colors duration-150 min-h-[40px] inline-flex items-center px-2"
+              >
+                Contact
+              </a>
+            </>
+          )}
         </div>
       </footer>
     </div>

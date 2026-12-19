@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, HelpCircle, Layers, Sparkles } from 'lucide-react';
 import { Button } from '../components/ui';
 import {
+  FAQ_ITEMS,
   FEATURE_SECTIONS,
+  HOW_IT_WORKS_STEPS,
   PERSONAS,
   WORKSPACE_CAPABILITIES,
 } from '../features/landing/landingContent';
@@ -50,16 +52,31 @@ export default function LandingPage() {
                 Learn together.{' '}
                 <span className="text-accent-text">Grow faster.</span>
               </h1>
-              <p className="text-base sm:text-lg text-muted max-w-xl leading-relaxed">
-                A calm workspace for peer study rooms, verified skills, and
-                mentorship built around real career growth.
+              <p className="text-base sm:text-lg text-muted max-w-2xl leading-relaxed">
+                One workspace for AI-explained peer and mentor matching,
+                verified skills, learning roadmaps, real-time study rooms, team
+                Kanban projects, resume analysis, job fit scoring, and mentor
+                sessions.
               </p>
+
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                <Button size="lg" onClick={() => navigate('/register')}>
+                  <span>Create free account</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <a
+                  href="#how-it-works"
+                  className="inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-md border border-border bg-surface-raised text-sm font-medium text-foreground hover:bg-surface transition-colors"
+                >
+                  How it works
+                </a>
+              </div>
 
               {/* Persona chips */}
               <div
                 role="group"
                 aria-label="Choose your role"
-                className="pt-3 flex flex-wrap items-center justify-center gap-2.5"
+                className="pt-6 flex flex-wrap items-center justify-center gap-2.5"
               >
                 {PERSONAS.map((persona) => {
                   const Icon = persona.icon;
@@ -89,11 +106,11 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Dynamic Get Started Card Row */}
+            {/* Dynamic Persona Cards */}
             <div className="mt-14 sm:mt-16">
               <div className="flex items-center justify-between gap-4 mb-5">
                 <h2 className="font-display text-lg sm:text-xl font-semibold text-foreground tracking-tight">
-                  Get started
+                  Built for {activePersona.label.toLowerCase()}s
                 </h2>
               </div>
 
@@ -123,6 +140,50 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* How It Works */}
+      <RevealSection
+        id="how-it-works"
+        className="border-t border-border-subtle py-20 sm:py-24"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col gap-10">
+          <div className="max-w-2xl flex flex-col gap-3">
+            <div className="inline-flex items-center gap-2 text-xs font-medium text-muted tracking-wide">
+              <Layers
+                className="h-4 w-4 text-accent-text shrink-0"
+                aria-hidden="true"
+              />
+              <span>How it works</span>
+            </div>
+            <h2
+              className="font-display font-bold tracking-tight text-foreground"
+              style={{ fontSize: 'var(--text-h1)', lineHeight: 1.12 }}
+            >
+              Three steps from goal to{' '}
+              <span className="text-accent-text">next role</span>
+            </h2>
+          </div>
+
+          <ol className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {HOW_IT_WORKS_STEPS.map((item) => (
+              <li
+                key={item.step}
+                className="rounded-xl bg-surface border border-border p-6 flex flex-col gap-3"
+              >
+                <span className="font-mono text-xs font-semibold text-accent-text tracking-wider">
+                  STEP {item.step}
+                </span>
+                <h3 className="font-display text-lg font-semibold text-foreground">
+                  {item.title}
+                </h3>
+                <p className="text-sm text-muted leading-relaxed">
+                  {item.description}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </RevealSection>
 
       {/* Feature Sections: Connect, Learn, Build, Work */}
       {FEATURE_SECTIONS.map((feature, index) => {
@@ -186,18 +247,19 @@ export default function LandingPage() {
                 className="h-4 w-4 text-accent-text shrink-0"
                 aria-hidden="true"
               />
-              <span>Workspace</span>
+              <span>Everything included</span>
             </div>
             <h2
               className="font-display font-bold tracking-tight text-foreground"
               style={{ fontSize: 'var(--text-h1)', lineHeight: 1.12 }}
             >
-              SkillSync adapts to your pace, and grows with{' '}
-              <span className="text-accent-text">you</span>
+              Built tools, no filler{' '}
+              <span className="text-accent-text">modules</span>
             </h2>
             <p className="text-base text-muted leading-relaxed">
-              Every capability lives in one quiet workspace, so you move from
-              learning to shipped work without juggling scattered tools.
+              Every card here corresponds directly to a working feature inside
+              SkillSync, connected through in-app and email notifications so
+              nothing slips past you.
             </p>
           </div>
 
@@ -207,10 +269,10 @@ export default function LandingPage() {
               return (
                 <div
                   key={item.label}
-                  className="rounded-lg bg-surface border border-border p-5 flex flex-col justify-between gap-6 min-h-[124px]"
+                  className="rounded-lg bg-surface border border-border p-5 flex flex-col justify-between gap-6 min-h-[120px]"
                 >
                   <Icon
-                    className="h-5 w-5 text-muted shrink-0"
+                    className="h-5 w-5 text-accent-text shrink-0"
                     aria-hidden="true"
                   />
                   <span className="font-display text-sm font-semibold text-foreground">
@@ -223,6 +285,53 @@ export default function LandingPage() {
         </div>
       </RevealSection>
 
+      {/* Honest FAQ */}
+      <RevealSection
+        id="faq"
+        className="border-t border-border-subtle py-20 sm:py-24"
+      >
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 flex flex-col gap-10">
+          <div className="flex flex-col gap-3">
+            <div className="inline-flex items-center gap-2 text-xs font-medium text-muted tracking-wide">
+              <HelpCircle
+                className="h-4 w-4 text-accent-text shrink-0"
+                aria-hidden="true"
+              />
+              <span>FAQ</span>
+            </div>
+            <h2
+              className="font-display font-bold tracking-tight text-foreground"
+              style={{ fontSize: 'var(--text-h1)', lineHeight: 1.12 }}
+            >
+              Straight answers before you{' '}
+              <span className="text-accent-text">sign up</span>
+            </h2>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {FAQ_ITEMS.map((item) => (
+              <details
+                key={item.question}
+                className="group rounded-xl bg-surface border border-border px-5 py-4"
+              >
+                <summary className="cursor-pointer list-none font-display text-base font-semibold text-foreground flex items-center justify-between gap-4 focus-visible:outline-none">
+                  <span>{item.question}</span>
+                  <span
+                    className="text-muted text-lg leading-none shrink-0 group-open:rotate-45 transition-transform"
+                    aria-hidden="true"
+                  >
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 text-sm text-muted leading-relaxed">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </RevealSection>
+
       {/* Closing CTA */}
       <RevealSection className="border-t border-border-subtle studio-grid-bg">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-24 sm:py-32 text-center flex flex-col items-center gap-6">
@@ -230,18 +339,17 @@ export default function LandingPage() {
             className="font-display font-bold tracking-tight text-foreground"
             style={{ fontSize: 'var(--text-display)', lineHeight: 1.1 }}
           >
-            Ready to <span className="text-accent-text">grow</span>?
+            Ready to <span className="text-accent-text">start</span>?
           </h2>
-          <Button
-            size="lg"
-            onClick={() => navigate('/register')}
-          >
+          <p className="text-base text-muted max-w-lg leading-relaxed">
+            Create an account, verify your email, and explore matching,
+            assessments, roadmaps, rooms, projects, resumes, jobs, and mentor
+            sessions in one place.
+          </p>
+          <Button size="lg" onClick={() => navigate('/register')}>
             <span>Get started</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <p className="text-xs text-muted tracking-wide">
-            Free for students.
-          </p>
         </div>
       </RevealSection>
     </div>

@@ -99,6 +99,14 @@ export default function errorHandler(err, req, res, _next) {
     });
   }
 
+  if (err?.type === 'entity.too.large' || err?.status === 413) {
+    return sendError(res, {
+      statusCode: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'Request payload exceeds the maximum allowed size.',
+    });
+  }
+
   reqLogger.error(
     {
       err,

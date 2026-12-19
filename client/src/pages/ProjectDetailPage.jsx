@@ -109,16 +109,7 @@ export default function ProjectDetailPage() {
     leaveProjectChannel,
   ]);
 
-  // Open task drawer if ?task=<number> is present
-  useEffect(() => {
-    if (!taskParam || !Array.isArray(tasks) || tasks.length === 0) return;
-    const num = Number(taskParam);
-    if (!Number.isInteger(num)) return;
-    const matched = tasks.find((t) => t.number === num);
-    if (matched) {
-      setSelectedTaskId(matched.id);
-    }
-  }, [taskParam, tasks]);
+  // Selected task derives from explicit state or URL ?task=<number> param
 
   // React to real-time project removal / deletion / archive
   useEffect(() => {
@@ -141,10 +132,19 @@ export default function ProjectDetailPage() {
     navigate('/projects', { replace: true });
   }, [removedReason, addToast, navigate]);
 
-  const selectedTask = useMemo(
-    () => tasks.find((t) => t.id === selectedTaskId) || null,
-    [tasks, selectedTaskId],
-  );
+  const selectedTask = useMemo(() => {
+    if (selectedTaskId) {
+      const byId = tasks.find((t) => t.id === selectedTaskId);
+      if (byId) return byId;
+    }
+    if (taskParam && Array.isArray(tasks) && tasks.length > 0) {
+      const num = Number(taskParam);
+      if (Number.isInteger(num)) {
+        return tasks.find((t) => t.number === num) || null;
+      }
+    }
+    return null;
+  }, [tasks, selectedTaskId, taskParam]);
 
   const handleCloseTaskDrawer = () => {
     setSelectedTaskId(null);

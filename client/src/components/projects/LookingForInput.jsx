@@ -29,8 +29,6 @@ export function LookingForInput({
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      setSuggestions([]);
-      setOpen(false);
       return undefined;
     }
 
@@ -178,7 +176,12 @@ export function LookingForInput({
                 : 'Search skills catalog (e.g., React, Python)'
             }
             onChange={(e) => {
-              setQuery(e.target.value);
+              const nextVal = e.target.value;
+              setQuery(nextVal);
+              if (nextVal.trim().length < 2) {
+                setSuggestions([]);
+                setOpen(false);
+              }
               if (localError) setLocalError('');
             }}
             onKeyDown={handleKeyDown}

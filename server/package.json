@@ -11,7 +11,9 @@
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "lint": "eslint src tests scripts",
     "seed:admin": "node scripts/seedAdmin.js",
-    "seed:skills": "node scripts/seedSkills.js"
+    "seed:skills": "node scripts/seedSkills.js",
+    "docs:api": "node scripts/generateOpenApi.js",
+    "smoke": "node scripts/smokeTest.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -34,7 +36,9 @@
     "pino": "^9.6.0",
     "pino-http": "^10.3.0",
     "socket.io": "^4.8.1",
-    "zod": "^3.24.1"
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^3.24.1",
+    "zod-to-json-schema": "^3.25.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

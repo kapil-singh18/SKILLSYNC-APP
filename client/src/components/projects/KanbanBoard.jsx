@@ -476,7 +476,7 @@ export function KanbanBoard({
     if (!dragged) return;
 
     const overType = over.data?.current?.type;
-    let targetColumn = dragged.column;
+    let targetColumn;
 
     if (overType === 'column') {
       targetColumn = over.id;
@@ -513,8 +513,8 @@ export function KanbanBoard({
     const overIdx = fullTargetList.findIndex((t) => t.id === overId);
     if (overIdx === -1) return;
 
-    let beforeTask = null;
-    let afterTask = null;
+    let beforeTask;
+    let afterTask;
 
     if (dragged.column === targetColumn) {
       const origCol = fullByColumn[targetColumn] || [];

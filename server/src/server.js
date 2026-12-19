@@ -6,46 +6,11 @@ import logger from './config/logger.js';
 import { ensureSkillsBootstrapped } from './services/bootstrapService.js';
 import { defaultSweeper } from './services/notifications/sweeper.js';
 import { closeSocketServer, initSocketServer } from './socket/index.js';
+import { createGracefulShutdown } from './utils/shutdown.js';
 
 let server;
 let io;
-let isShuttingDown = false;
-
-async function shutdown(signal) {
-  if (isShuttingDown) return;
-  isShuttingDown = true;
-
-  logger.info({ signal }, 'Shutdown signal received, closing server');
-
-  const forceExitTimer = setTimeout(() => {
-    logger.error('Graceful shutdown timed out, forcing exit');
-    process.exit(1);
-  }, 10000);
-  forceExitTimer.unref();
-
-  try {
-    defaultSweeper.stop();
-
-    if (io) {
-      await closeSocketServer(io);
-      logger.info('Socket.io server closed');
-    }
-
-    if (server) {
-      await new Promise((resolve, reject) => {
-        server.close((err) => (err ? reject(err) : resolve()));
-      });
-      logger.info('HTTP server closed');
-    }
-
-    await disconnectDB();
-    logger.info('Database connection closed');
-    process.exit(0);
-  } catch (err) {
-    logger.error({ err }, 'Error during graceful shutdown');
-    process.exit(1);
-  }
-}
+let shutdownHandler;
 
 async function start() {
   try {
@@ -54,6 +19,29 @@ async function start() {
 
     server = http.createServer(app);
     io = initSocketServer(server);
+
+    shutdownHandler = createGracefulShutdown({
+      server,
+      io,
+      sweeper: defaultSweeper,
+      disconnect: disconnectDB,
+      closeSockets: closeSocketServer,
+      exit: (code) => process.exit(code),
+      log: logger,
+    });
+
+    process.on('SIGTERM', () => shutdownHandler('SIGTERM'));
+    process.on('SIGINT', () => shutdownHandler('SIGINT'));
+    process.on('unhandledRejection', (reason) => {
+      const err =
+        reason instanceof Error
+          ? reason
+          : new Error(String(reason || 'Unhandled promise rejection'));
+      shutdownHandler('unhandledRejection', err);
+    });
+    process.on('uncaughtException', (err) => {
+      shutdownHandler('uncaughtException', err);
+    });
 
     server.listen(config.PORT, () => {
       defaultSweeper.runOnce().catch((err) => {
@@ -65,9 +53,6 @@ async function start() {
         `SkillSync API and Socket.io listening on port ${config.PORT}`,
       );
     });
-
-    process.on('SIGTERM', () => shutdown('SIGTERM'));
-    process.on('SIGINT', () => shutdown('SIGINT'));
   } catch (err) {
     logger.fatal(
       { err },

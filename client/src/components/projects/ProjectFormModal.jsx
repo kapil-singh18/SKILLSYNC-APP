@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button, Input, Modal, Select, Textarea } from '../ui';
 import { LookingForInput } from './LookingForInput';
 
@@ -10,39 +10,51 @@ export function ProjectFormModal({
   onSubmit,
 }) {
   const isEdit = mode === 'edit' && Boolean(initialProject);
+  if (!open) return null;
+  const resetKey = isEdit
+    ? `edit:${initialProject.id || ''}:${initialProject.version ?? ''}`
+    : 'create';
+
+  return (
+    <ProjectFormModalContent
+      key={resetKey}
+      open={open}
+      onClose={onClose}
+      isEdit={isEdit}
+      initialProject={initialProject}
+      onSubmit={onSubmit}
+    />
+  );
+}
+
+function ProjectFormModalContent({
+  open,
+  onClose,
+  isEdit,
+  initialProject,
+  onSubmit,
+}) {
   const minMembersAllowed = isEdit
     ? Math.max(2, initialProject.memberCount || 2)
     : 2;
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [visibility, setVisibility] = useState('private');
-  const [maxMembers, setMaxMembers] = useState('8');
-  const [lookingFor, setLookingFor] = useState([]);
+  const [title, setTitle] = useState(() => (isEdit ? initialProject.title || '' : ''));
+  const [description, setDescription] = useState(() =>
+    isEdit ? initialProject.description || '' : '',
+  );
+  const [visibility, setVisibility] = useState(() =>
+    isEdit ? initialProject.visibility || 'private' : 'private',
+  );
+  const [maxMembers, setMaxMembers] = useState(() =>
+    isEdit ? String(initialProject.maxMembers || 8) : '8',
+  );
+  const [lookingFor, setLookingFor] = useState(() =>
+    isEdit && Array.isArray(initialProject.lookingFor)
+      ? [...initialProject.lookingFor]
+      : [],
+  );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    if (isEdit) {
-      setTitle(initialProject.title || '');
-      setDescription(initialProject.description || '');
-      setVisibility(initialProject.visibility || 'private');
-      setMaxMembers(String(initialProject.maxMembers || 8));
-      setLookingFor(
-        Array.isArray(initialProject.lookingFor)
-          ? [...initialProject.lookingFor]
-          : [],
-      );
-    } else {
-      setTitle('');
-      setDescription('');
-      setVisibility('private');
-      setMaxMembers('8');
-      setLookingFor([]);
-    }
-    setError('');
-  }, [open, isEdit, initialProject]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -12,17 +12,15 @@ import {
   Textarea,
 } from '../ui';
 
-export function JoinRequestModal({ open, onClose, projectTitle, onSubmit }) {
+export function JoinRequestModal(props) {
+  if (!props.open) return null;
+  return <JoinRequestModalContent {...props} />;
+}
+
+function JoinRequestModalContent({ open, onClose, projectTitle, onSubmit }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setMessage('');
-      setError('');
-    }
-  }, [open]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -85,7 +83,12 @@ export function JoinRequestModal({ open, onClose, projectTitle, onSubmit }) {
   );
 }
 
-export function InviteConnectionModal({
+export function InviteConnectionModal(props) {
+  if (!props.open) return null;
+  return <InviteConnectionModalContent {...props} />;
+}
+
+function InviteConnectionModalContent({
   open,
   onClose,
   project,
@@ -93,7 +96,7 @@ export function InviteConnectionModal({
   onInvite,
 }) {
   const [connections, setConnections] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
   const [message, setMessage] = useState('');
@@ -101,22 +104,24 @@ export function InviteConnectionModal({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
-    setSearch('');
-    setSelectedUser(null);
-    setMessage('');
-    setError('');
-    setLoading(true);
+    let active = true;
     listConnectionsApi({ status: 'accepted', limit: 50 })
       .then((res) => {
+        if (!active) return;
         const rows = Array.isArray(res?.items) ? res.items : [];
         setConnections(rows);
       })
       .catch(() => {
+        if (!active) return;
         setConnections([]);
       })
-      .finally(() => setLoading(false));
-  }, [open]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const memberIds = useMemo(
     () => new Set((project?.members || []).map((m) => m.user?.id).filter(Boolean)),
@@ -273,33 +278,38 @@ export function InviteConnectionModal({
   );
 }
 
-export function TransferOwnershipModal({ open, onClose, project, onTransfer }) {
-  const [targetUserId, setTargetUserId] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+export function TransferOwnershipModal(props) {
+  if (!props.open) return null;
+  return <TransferOwnershipModalContent {...props} />;
+}
 
+function TransferOwnershipModalContent({ open, onClose, project, onTransfer }) {
   const otherMembers = useMemo(
     () =>
       (project?.members || []).filter(
-        (m) => m.user?.id && m.user.id !== project.owner,
+        (m) => m.user?.id && m.user.id !== project?.owner,
       ),
-    [project?.members, project?.owner],
+    [project],
   );
 
-  useEffect(() => {
-    if (open) {
-      setTargetUserId(otherMembers[0]?.user?.id || '');
-      setError('');
-    }
-  }, [open, otherMembers]);
+  const [targetUserId, setTargetUserId] = useState(
+    () => otherMembers[0]?.user?.id || '',
+  );
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const resolvedTargetId =
+    targetUserId && otherMembers.some((m) => m.user.id === targetUserId)
+      ? targetUserId
+      : otherMembers[0]?.user?.id || '';
 
   const handleConfirm = async (e) => {
     e.preventDefault();
-    if (!targetUserId) return;
+    if (!resolvedTargetId) return;
     setError('');
     setBusy(true);
     try {
-      await onTransfer(targetUserId);
+      await onTransfer(resolvedTargetId);
       onClose?.();
     } catch (err) {
       setError(err?.message || 'Unable to transfer ownership.');
@@ -329,7 +339,7 @@ export function TransferOwnershipModal({ open, onClose, project, onTransfer }) {
             type="submit"
             form="transfer-ownership-form"
             variant="primary"
-            disabled={!targetUserId}
+            disabled={!resolvedTargetId}
             loading={busy}
           >
             Transfer ownership
@@ -345,7 +355,7 @@ export function TransferOwnershipModal({ open, onClose, project, onTransfer }) {
         ) : (
           <Select
             label="Select new owner"
-            value={targetUserId}
+            value={resolvedTargetId}
             onChange={(e) => setTargetUserId(e.target.value)}
             options={otherMembers.map((m) => ({
               value: m.user.id,
@@ -363,17 +373,15 @@ export function TransferOwnershipModal({ open, onClose, project, onTransfer }) {
   );
 }
 
-export function DeleteProjectModal({ open, onClose, projectTitle, onDelete }) {
+export function DeleteProjectModal(props) {
+  if (!props.open) return null;
+  return <DeleteProjectModalContent {...props} />;
+}
+
+function DeleteProjectModalContent({ open, onClose, projectTitle, onDelete }) {
   const [confirmTitle, setConfirmTitle] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setConfirmTitle('');
-      setError('');
-    }
-  }, [open]);
 
   const exactMatch = confirmTitle.trim() === (projectTitle || '').trim();
 
@@ -444,13 +452,14 @@ export function DeleteProjectModal({ open, onClose, projectTitle, onDelete }) {
   );
 }
 
-export function LeaveProjectModal({ open, onClose, projectTitle, onLeave }) {
+export function LeaveProjectModal(props) {
+  if (!props.open) return null;
+  return <LeaveProjectModalContent {...props} />;
+}
+
+function LeaveProjectModalContent({ open, onClose, projectTitle, onLeave }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (open) setError('');
-  }, [open]);
 
   const handleConfirm = async () => {
     setError('');

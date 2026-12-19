@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import {
   Badge,
@@ -44,15 +44,42 @@ export function TaskDrawer({
   onSave,
   onDelete,
 }) {
+  if (!open || !task) return null;
+  const resetKey = `${task.id}:${task.version ?? 0}`;
+  return (
+    <TaskDrawerContent
+      key={resetKey}
+      open={open}
+      task={task}
+      project={project}
+      onClose={onClose}
+      onSave={onSave}
+      onDelete={onDelete}
+    />
+  );
+}
+
+function TaskDrawerContent({
+  open,
+  task,
+  project,
+  onClose,
+  onSave,
+  onDelete,
+}) {
   const isEditable = project?.status === 'active';
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [column, setColumn] = useState('todo');
-  const [priority, setPriority] = useState('medium');
-  const [assigneeId, setAssigneeId] = useState('');
-  const [dueDate, setDueDate] = useState('');
-  const [labels, setLabels] = useState([]);
+  const [title, setTitle] = useState(() => task.title || '');
+  const [description, setDescription] = useState(() => task.description || '');
+  const [column, setColumn] = useState(() => task.column || 'todo');
+  const [priority, setPriority] = useState(() => task.priority || 'medium');
+  const [assigneeId, setAssigneeId] = useState(() => task.assigneeId || '');
+  const [dueDate, setDueDate] = useState(() =>
+    task.dueDate ? String(task.dueDate).slice(0, 10) : '',
+  );
+  const [labels, setLabels] = useState(() =>
+    Array.isArray(task.labels) ? [...task.labels] : [],
+  );
   const [conflictLatest, setConflictLatest] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
@@ -68,42 +95,6 @@ export function TaskDrawer({
     setDueDate(src.dueDate ? String(src.dueDate).slice(0, 10) : '');
     setLabels(Array.isArray(src.labels) ? [...src.labels] : []);
   }, []);
-
-  const lastSyncedRef = useRef({ open: false, id: null, version: null });
-  const conflictRef = useRef(null);
-  conflictRef.current = conflictLatest;
-
-  useEffect(() => {
-    if (!open || !task) {
-      lastSyncedRef.current = { open: false, id: null, version: null };
-      return;
-    }
-
-    const prev = lastSyncedRef.current;
-    const isNewTaskOrOpen = !prev.open || prev.id !== task.id;
-    const isVersionBump = prev.version !== task.version;
-
-    if (isNewTaskOrOpen) {
-      applyTaskToForm(task);
-      setConflictLatest(null);
-      setConfirmDelete(false);
-      setError('');
-      lastSyncedRef.current = {
-        open: true,
-        id: task.id,
-        version: task.version,
-      };
-    } else if (isVersionBump && !conflictRef.current) {
-      applyTaskToForm(task);
-      lastSyncedRef.current = {
-        open: true,
-        id: task.id,
-        version: task.version,
-      };
-    }
-  }, [open, task, applyTaskToForm]);
-
-  if (!task) return null;
 
   const memberOptions = [
     { value: '', label: 'Unassigned' },

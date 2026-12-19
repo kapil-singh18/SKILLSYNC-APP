@@ -17,6 +17,7 @@ export const useUiStore = create(
       mobileSidebarOpen: false,
       openNavGroups: ['network', 'collaborate', 'learn', 'career'],
       tourOpen: false,
+      gettingStartedOpen: false,
 
       setTheme: (theme) => {
         const next = theme === 'light' ? 'light' : 'dark';
@@ -66,6 +67,12 @@ export const useUiStore = create(
         }),
 
       setTourOpen: (open) => set({ tourOpen: Boolean(open) }),
+
+      setGettingStartedOpen: (open) =>
+        set({ gettingStartedOpen: Boolean(open) }),
+
+      toggleGettingStartedOpen: () =>
+        set((state) => ({ gettingStartedOpen: !state.gettingStartedOpen })),
     }),
     {
       name: 'skillsync-ui',
@@ -73,6 +80,7 @@ export const useUiStore = create(
         theme: state.theme,
         sidebarCollapsed: state.sidebarCollapsed,
         openNavGroups: state.openNavGroups,
+        gettingStartedOpen: state.gettingStartedOpen,
       }),
       onRehydrateStorage: () => (state) => {
         if (state?.theme) {

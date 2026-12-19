@@ -8,7 +8,6 @@ import {
   CalendarClock,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   ClipboardList,
   Compass,
   FileText,
@@ -33,6 +32,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { useDashboardStore } from '../store/dashboardStore';
 import { useProfileStore } from '../store/profileStore';
+import { useUiStore } from '../store/uiStore';
 
 function getGreeting(timezone) {
   let hour;
@@ -170,7 +170,8 @@ export default function DashboardPage() {
   const fetchSummary = useDashboardStore((s) => s.fetchSummary);
   const fetchProfile = useProfileStore((s) => s.fetchProfile);
 
-  const [checklistOpen, setChecklistOpen] = useState(true);
+  const checklistOpen = useUiStore((s) => s.gettingStartedOpen);
+  const toggleChecklistOpen = useUiStore((s) => s.toggleGettingStartedOpen);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [mountNowMs] = useState(() => Date.now());
 
@@ -355,8 +356,9 @@ export default function DashboardPage() {
           <button
             type="button"
             aria-expanded={checklistOpen}
-            onClick={() => setChecklistOpen((o) => !o)}
-            className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
+            aria-controls="getting-started-panel"
+            onClick={toggleChecklistOpen}
+            className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left rounded-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="text-sm font-semibold text-foreground">
@@ -366,42 +368,54 @@ export default function DashboardPage() {
                 {completedChecklistCount}/{checklistItems.length}
               </Badge>
             </div>
-            {checklistOpen ? (
-              <ChevronUp className="h-4 w-4 text-muted shrink-0" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-muted shrink-0" aria-hidden="true" />
-            )}
+            <ChevronDown
+              className={`h-4 w-4 text-muted shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                checklistOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
           </button>
-          {checklistOpen && (
-            <CardContent className="pb-5 pt-0 flex flex-col gap-3">
-              <ProgressBar
-                value={Math.round(
-                  (completedChecklistCount / checklistItems.length) * 100,
-                )}
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {checklistItems.map((item) => (
-                  <Link
-                    key={item.key}
-                    to={item.to}
-                    className={`rounded-lg border px-3 py-2.5 flex items-center gap-2.5 text-sm transition-colors duration-150 ${
-                      item.done
-                        ? 'border-success/30 bg-success-subtle/30 text-muted line-through'
-                        : 'border-border bg-surface hover:bg-surface-raised text-foreground'
-                    }`}
-                  >
-                    <CheckCircle2
-                      className={`h-4 w-4 shrink-0 ${
-                        item.done ? 'text-success-foreground' : 'text-muted'
+          <div
+            id="getting-started-panel"
+            aria-hidden={!checklistOpen}
+            className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${
+              checklistOpen
+                ? 'grid-rows-[1fr] opacity-100 visible'
+                : 'grid-rows-[0fr] opacity-0 invisible'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <CardContent className="pb-5 pt-0 flex flex-col gap-3">
+                <ProgressBar
+                  value={Math.round(
+                    (completedChecklistCount / checklistItems.length) * 100,
+                  )}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {checklistItems.map((item) => (
+                    <Link
+                      key={item.key}
+                      to={item.to}
+                      tabIndex={checklistOpen ? undefined : -1}
+                      className={`rounded-lg border px-3 py-2.5 flex items-center gap-2.5 text-sm transition-colors duration-150 ${
+                        item.done
+                          ? 'border-success/30 bg-success-subtle/30 text-muted line-through'
+                          : 'border-border bg-surface hover:bg-surface-raised text-foreground'
                       }`}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                ))}
-              </div>
-            </CardContent>
-          )}
+                    >
+                      <CheckCircle2
+                        className={`h-4 w-4 shrink-0 ${
+                          item.done ? 'text-success-foreground' : 'text-muted'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </CardContent>
+            </div>
+          </div>
         </Card>
       )}
 

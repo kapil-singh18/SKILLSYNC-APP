@@ -132,4 +132,74 @@ describe('Navigation Tree, Active Tab Matching, Session Redirect & Sitemap', () 
     );
     expect(sitemap).not.toContain('/welcome');
   });
+
+  it('gives every collapsed rail control identical 40x40 centered classes with no chevrons or asymmetric padding', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <SidebarNavList
+          collapsed
+          incomingPending={3}
+          chatUnread={2}
+          userRole="admin"
+        />
+      </MemoryRouter>,
+    );
+
+    const nav = container.querySelector('nav');
+    expect(nav.className).toContain('items-center');
+    expect(nav.className).toContain('px-0');
+
+    const controls = Array.from(container.querySelectorAll('[data-nav-control]'));
+    expect(controls.map((el) => el.getAttribute('data-nav-control'))).toEqual([
+      '/dashboard',
+      'network',
+      'collaborate',
+      'learn',
+      'career',
+      '/admin',
+    ]);
+
+    for (const control of controls) {
+      const classes = control.className.split(/\s+/);
+      expect(classes).toContain('h-10');
+      expect(classes).toContain('w-10');
+      expect(classes).toContain('p-0');
+      expect(classes).toContain('gap-0');
+      expect(classes).toContain('mx-auto');
+      expect(classes).toContain('items-center');
+      expect(classes).toContain('justify-center');
+      expect(
+        classes.some((cls) => /^(pl|pr|px)-(?!0$)/.test(cls)),
+      ).toBe(false);
+
+      const icon = control.querySelector('svg');
+      expect(icon).toBeTruthy();
+      expect(icon.getAttribute('class')).toContain('h-4');
+      expect(icon.getAttribute('class')).toContain('w-4');
+      expect(icon.getAttribute('stroke-width')).toBe('1.75');
+
+      const badgeDot = control.querySelector('span[aria-hidden="true"]');
+      if (badgeDot) {
+        expect(badgeDot.className).toContain('absolute');
+      }
+    }
+
+    // No chevron element rendered in collapsed mode
+    expect(
+      container.querySelector(
+        '.lucide-chevron-down, .lucide-chevron-right, .lucide-chevron-up',
+      ),
+    ).toBeNull();
+
+    // Header collapsed toggle box in AppLayout matches the same centered 40x40 rail box
+    const appLayoutSrc = fs.readFileSync(
+      path.join(CLIENT_ROOT, 'src/components/layout/AppLayout.jsx'),
+      'utf8',
+    );
+    expect(appLayoutSrc).toContain("sidebarCollapsed ? 'justify-center px-0'");
+    expect(appLayoutSrc).toContain('data-sidebar-header-toggle="true"');
+    expect(appLayoutSrc).toContain(
+      'group relative h-10 w-10 p-0 mx-auto rounded-md inline-flex items-center justify-center',
+    );
+  });
 });

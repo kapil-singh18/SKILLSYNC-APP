@@ -84,7 +84,11 @@ export function SidebarNavList({
     <nav
       ref={navRef}
       aria-label="Workspace navigation"
-      className="flex flex-col gap-1 p-3"
+      className={
+        collapsed
+          ? 'flex flex-col items-center gap-1 py-3 px-0'
+          : 'flex flex-col gap-1 p-3'
+      }
     >
       {navTree.map((entry) => {
         const Icon = entry.icon;
@@ -97,16 +101,29 @@ export function SidebarNavList({
               key={entry.id}
               to={entry.to}
               onClick={onNavigate}
+              data-nav-control={entry.id}
               aria-current={active ? 'page' : undefined}
-              className={`flex items-center gap-3 min-h-[42px] rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
-                collapsed ? 'justify-center px-0 relative' : ''
-              } ${
-                active
-                  ? 'bg-accent-subtle text-accent-text'
-                  : 'text-muted hover:text-foreground hover:bg-surface-raised/60'
-              }`}
+              className={
+                collapsed
+                  ? `relative h-10 w-10 p-0 gap-0 mx-auto shrink-0 flex items-center justify-center rounded-md text-sm font-medium transition-colors duration-150 ${
+                      active
+                        ? 'bg-accent-subtle text-accent-text'
+                        : 'text-muted hover:text-foreground hover:bg-surface-raised/60'
+                    }`
+                  : `flex items-center gap-3 min-h-[42px] rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
+                      active
+                        ? 'bg-accent-subtle text-accent-text'
+                        : 'text-muted hover:text-foreground hover:bg-surface-raised/60'
+                    }`
+              }
             >
-              {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+              {Icon && (
+                <Icon
+                  className="h-4 w-4 shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              )}
               {!collapsed && <span className="truncate flex-1">{entry.label}</span>}
               {!collapsed && badgeCount > 0 && (
                 <Badge variant="accent" className="font-mono tabular-nums">
@@ -114,9 +131,15 @@ export function SidebarNavList({
                 </Badge>
               )}
               {collapsed && badgeCount > 0 && (
-                <span className="sr-only">
-                  ({badgeCount} {entry.badgeLabel})
-                </span>
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent"
+                  />
+                  <span className="sr-only">
+                    ({badgeCount} {entry.badgeLabel})
+                  </span>
+                </>
               )}
             </Link>
           );
@@ -126,6 +149,7 @@ export function SidebarNavList({
               key={entry.id}
               content={badgeCount > 0 ? `${entry.label} (${badgeCount})` : entry.label}
               side="right"
+              className="flex items-center justify-center"
             >
               {linkEl}
             </Tooltip>
@@ -148,7 +172,7 @@ export function SidebarNavList({
         if (collapsed) {
           const flyoutOpen = openFlyoutId === entry.id;
           return (
-            <div key={entry.id} className="relative">
+            <div key={entry.id} className="relative flex items-center justify-center">
               <Tooltip
                 content={
                   groupTotalBadge > 0
@@ -156,24 +180,32 @@ export function SidebarNavList({
                     : entry.label
                 }
                 side="right"
+                className="flex items-center justify-center"
               >
                 <button
                   type="button"
+                  data-nav-control={entry.id}
                   aria-label={entry.label}
                   aria-expanded={flyoutOpen}
                   aria-controls={`${panelId}-flyout`}
                   onClick={() => setOpenFlyoutId(flyoutOpen ? null : entry.id)}
-                  className={`relative w-full flex items-center justify-center min-h-[42px] rounded-md px-0 py-2 text-sm font-medium transition-colors duration-150 cursor-pointer ${
+                  className={`relative h-10 w-10 p-0 gap-0 mx-auto shrink-0 flex items-center justify-center rounded-md text-sm font-medium transition-colors duration-150 cursor-pointer ${
                     hasActiveChild
                       ? 'bg-accent-subtle text-accent-text'
                       : 'text-muted hover:text-foreground hover:bg-surface-raised/60'
                   }`}
                 >
-                  {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                  {Icon && (
+                    <Icon
+                      className="h-4 w-4 shrink-0"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  )}
                   {groupTotalBadge > 0 && (
                     <span
                       aria-hidden="true"
-                      className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-accent"
+                      className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent"
                     />
                   )}
                 </button>

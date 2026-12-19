@@ -182,25 +182,29 @@ export function AppLayout({ children }) {
       >
         <div
           className={`h-16 border-b border-border-subtle flex items-center shrink-0 ${
-            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'
+            sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-4'
           }`}
         >
           {sidebarCollapsed ? (
-            <Tooltip content={sidebarToggleLabel} side="right">
+            <Tooltip
+              content={sidebarToggleLabel}
+              side="right"
+              className="flex items-center justify-center"
+            >
               <button
                 type="button"
+                data-sidebar-header-toggle="true"
                 aria-label={sidebarToggleLabel}
                 aria-expanded={false}
                 onClick={toggleSidebarCollapsed}
-                className="group relative h-9 w-9 rounded-md inline-flex items-center justify-center hover:bg-surface-raised transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent"
+                className="group relative h-10 w-10 p-0 mx-auto rounded-md inline-flex items-center justify-center hover:bg-surface-raised transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent"
               >
-                <span className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
+                <span className="absolute inset-0 flex items-center justify-center transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
                   <Logo variant="mark" size="sm" />
                 </span>
-                <PanelLeft
-                  className="h-4 w-4 text-muted group-hover:text-foreground group-focus-visible:text-foreground absolute opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-                  aria-hidden="true"
-                />
+                <span className="absolute inset-0 flex items-center justify-center text-muted group-hover:text-foreground group-focus-visible:text-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <PanelLeft className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                </span>
               </button>
             </Tooltip>
           ) : (

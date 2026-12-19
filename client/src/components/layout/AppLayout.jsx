@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getEnabledAppNavRoutes } from '../../lib/routes';
+import { useAdminStore } from '../../store/adminStore';
 import { useApplicationStore } from '../../store/applicationStore';
 import { useAssessmentStore } from '../../store/assessmentStore';
 import { useAuthStore } from '../../store/authStore';
@@ -27,6 +28,7 @@ import { useSessionStore } from '../../store/sessionStore';
 import { useToastStore } from '../../store/toastStore';
 import { useUiStore } from '../../store/uiStore';
 import { Avatar, Badge, Drawer, Dropdown, IconButton, Tooltip } from '../ui';
+import { GlobalSearch } from './GlobalSearch';
 import { Logo } from './Logo';
 import { NotificationBell } from './NotificationBell';
 import { ThemeToggle } from './ThemeToggle';
@@ -39,8 +41,9 @@ function SidebarNavList({
   onNavigate,
   incomingPending = 0,
   chatUnread = 0,
+  userRole = '',
 }) {
-  const navRoutes = getEnabledAppNavRoutes();
+  const navRoutes = getEnabledAppNavRoutes(userRole);
 
   return (
     <nav aria-label="Workspace navigation" className="flex flex-col gap-1 p-3">
@@ -194,6 +197,7 @@ export function AppLayout({ children }) {
         resetOpportunityState();
         resetApplicationState();
         resetNotificationState();
+        useAdminStore.getState().resetAdminState();
         logout();
         addToast({
           variant: 'warning',
@@ -265,6 +269,7 @@ export function AppLayout({ children }) {
     resetOpportunityState();
     resetApplicationState();
     resetNotificationState();
+    useAdminStore.getState().resetAdminState();
     logout();
     navigate('/', { replace: true });
   };
@@ -297,6 +302,7 @@ export function AppLayout({ children }) {
             collapsed={sidebarCollapsed}
             incomingPending={incomingPending}
             chatUnread={chatUnread}
+            userRole={user?.role || ''}
           />
         </div>
       </aside>
@@ -312,6 +318,7 @@ export function AppLayout({ children }) {
           collapsed={false}
           incomingPending={incomingPending}
           chatUnread={chatUnread}
+          userRole={user?.role || ''}
           onNavigate={() => setMobileSidebarOpen(false)}
         />
       </Drawer>
@@ -342,6 +349,7 @@ export function AppLayout({ children }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {user && <GlobalSearch />}
             {user && <NotificationBell />}
             <ThemeToggle />
             {user && (

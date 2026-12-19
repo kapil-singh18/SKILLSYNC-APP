@@ -371,6 +371,9 @@ registerNotificationType('session_cancelled', {
     if (data?.reason === 'connection ended') {
       return `Session ${topic} was cancelled because the mentorship connection ended.`;
     }
+    if (data?.reason === 'account suspended') {
+      return `Session ${topic} was cancelled because the other account is unavailable.`;
+    }
     const who = actorName || 'The other participant';
     return `${who} cancelled ${topic}.`;
   },

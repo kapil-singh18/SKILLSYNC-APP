@@ -342,6 +342,24 @@
 
 ---
 
+## Global Search, Admin Panel & Live Dashboard (Module 14)
+
+- **Global Search (`GET /api/search`, `protect + requireVerified`, rate limit `60/min/user`):**
+  - Query validated with strict Zod (`q` 2–60 chars after control-char stripping, `types` CSV subset of `people,projects,opportunities,roadmaps,saved`, `limit` integer `1..5` defaulting to `5`).
+  - Parallel type execution via `Promise.all` with per-type timeout (`1500ms`) and isolated error handling: failed/timed-out types return `{ items: [], partial: true }` without failing the whole request. Regex metacharacters in `q` are escaped (`escapeRegex`) before anchored/bounded substring matching.
+  - Strict scoping & privacy: `people` returns active, verified, `isDiscoverable: true` non-admin learners/mentors excluding caller & blocked pairs (never exposing email); `projects` excludes `archived` private projects where caller is not a member; `opportunities` searches `status: 'open'` from active non-blocked mentors; `roadmaps` and `saved` scope strictly to `user: req.user._id`.
+- **Admin Panel (`/api/admin/*`, UI `/admin` behind `RoleRoute`):**
+  - Mounted before generic errors behind `requireAdminOrNotFound`, returning `404 NOT_FOUND` (`err.code = 'NOT_FOUND'`) to all unauthenticated, invalid-token, unverified, suspended, or non-`admin` requests (never `401` or `403`, never revealing route existence). Admin nav link & Dashboard admin shortcut card render only when `user.role === 'admin'`. Rate limited at `120/min/user`.
+  - `AuditLog` (`server/src/models/AuditLog.js`): append-only model (`actor`, `action`, `targetType`, `targetId`, `reason` 10–300 chars, `details`, `createdAt`; no `updatedAt`, no IP stored) with a 365-day TTL index on `createdAt`.
+  - **Self-Protection & Privacy:** Admins cannot suspend, reactivate, revoke sessions, or disable mentor status on themselves (`400`) or other admins (`403`). `GET /api/admin/users/:id` returns only safe profile metadata and summary counts—never message bodies, resumes, session notes, or tokens.
+  - **Side Effects & Rollback:** Primary state updates pair with `AuditLog.create`; if audit logging fails, primary document fields roll back immediately. Suspending a user increments `tokenVersion`, disconnects live Socket.io sockets (`disconnectUserSockets`), closes open opportunities (`closeOpenOpportunitiesForSuspendedUser`), cancels upcoming requested/confirmed sessions (`cancelUpcomingSessionsForSuspendedUser` notifying counterparts), and sends a plain security notice email (`sendAccountSuspendedNotice`) without reason details. Removing a reported opportunity closes it (`moderationRemovedAt`/`moderationReason`), rejects active applications (`moderation_removed`), and resolves/dismisses matching pending reports cleanly.
+  - Endpoints: `GET /overview`, `GET /users`, `GET /users/:id`, `POST /users/:id/suspend`, `POST /users/:id/reactivate`, `POST /users/:id/revoke-sessions`, `POST /users/:id/mentor-status`, `GET /reports`, `GET /reports/:id`, `POST /reports/:id/resolve`, `GET /audit-logs`.
+- **Live Dashboard (`/app` -> `client/src/pages/DashboardPage.jsx`):**
+  - Hydrates shared store data (`fetchSessionsSummary`, `fetchNotifications`, `fetchConnectionCounts`, `fetchChatSummary`, plus roadmaps, projects, opportunities, applications, and saved jobs) through a concurrency cap of `4`, request deduplication, and zero background polling.
+  - Renders one deterministic prioritized Next Step banner (`next confirmed session within 4h` > `pending incoming session requests` > `unread messages` > `next active roadmap milestone` > `latest resume tip` > `complete profile`), responsive 1/2/3-column widget cards capped at 3–5 rows with per-widget skeletons/Retry isolation, a single onboarding checklist on brand-new accounts, and a conditional Admin shortcut card for admins.
+
+---
+
 ## Design Tokens Location
 
 - **Source of Truth Tokens:** `client/src/styles/tokens.css`
@@ -389,6 +407,6 @@
 11. **Module 11:** Jobs (Adzuna, AI fit score, skill gap) _(Done)_
 12. **Module 12:** Applications tracker + mentor-posted opportunities _(Done)_
 13. **Module 13:** Mentor sessions _(Done)_
-14. **Module 14:** Global search + admin panel + real dashboard
+14. **Module 14:** Global search + admin panel + real dashboard _(Done)_
 15. **Module 15:** Landing polish, hardening, tests, API docs, deployment
 

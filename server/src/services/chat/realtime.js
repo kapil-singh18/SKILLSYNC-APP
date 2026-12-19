@@ -131,3 +131,9 @@ export async function emitPresenceUpdate(userId, online) {
     });
   }
 }
+
+export function disconnectUserSockets(userId) {
+  if (!ioInstance || !userId) return false;
+  ioInstance.in(`user:${userId.toString()}`).disconnectSockets(true);
+  return true;
+}

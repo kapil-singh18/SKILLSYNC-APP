@@ -550,4 +550,42 @@ export function createSessionWriteLimiter(maxRequests = 40) {
   });
 }
 
+export function createSearchLimiter(maxRequests = 60) {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many search requests. Please wait a moment.',
+        },
+      });
+    },
+  });
+}
+
+export function createAdminLimiter(maxRequests = 120) {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: maxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => req.user?._id?.toString() || 'unauthenticated',
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many admin requests. Please slow down.',
+        },
+      });
+    },
+  });
+}
+
 export default generalLimiter;

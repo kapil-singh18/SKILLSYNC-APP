@@ -1236,3 +1236,68 @@ export async function cancelFutureSessionsOnConnectionEnded(
 
   return cancelledCount;
 }
+
+export async function cancelUpcomingSessionsForSuspendedUser(
+  userId,
+  { reason = 'account suspended', now = new Date() } = {},
+) {
+  const activeSessions = await Session.find({
+    $or: [{ mentor: userId }, { learner: userId }],
+    status: { $in: SESSION_ACTIVE_STATUSES },
+    endsAt: { $gt: now },
+  })
+    .select('_id mentor learner topic status version')
+    .lean();
+
+  const userIdStr = userId.toString();
+  let cancelledCount = 0;
+
+  for (const s of activeSessions) {
+    const updated = await Session.findOneAndUpdate(
+      {
+        _id: s._id,
+        status: { $in: SESSION_ACTIVE_STATUSES },
+        version: s.version,
+      },
+      {
+        $set: {
+          status: 'cancelled',
+          cancelReason: reason,
+          meetingLink: '',
+        },
+        $inc: { version: 1 },
+        $push: {
+          statusHistory: {
+            status: 'cancelled',
+            at: now,
+            by: null,
+            note: reason,
+          },
+        },
+      },
+      { returnDocument: 'after' },
+    ).lean();
+
+    if (!updated) continue;
+    cancelledCount += 1;
+
+    const mentorIdStr = s.mentor?.toString();
+    const learnerIdStr = s.learner?.toString();
+    const otherUserId = mentorIdStr === userIdStr ? learnerIdStr : mentorIdStr;
+
+    if (otherUserId) {
+      notify({
+        type: 'session_cancelled',
+        userId: otherUserId,
+        actor: null,
+        data: {
+          sessionId: s._id.toString(),
+          topic: s.topic,
+          reason,
+        },
+      }).catch(() => {});
+    }
+  }
+
+  return cancelledCount;
+}

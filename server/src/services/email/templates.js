@@ -278,3 +278,29 @@ export function unreadMessagesReminderTemplate({
 
   return { subject, htmlContent, textContent };
 }
+
+export function accountSuspendedTemplate({ name }) {
+  const subject = 'Notice: Your SkillSync account has been suspended';
+  const bodyCopy =
+    'Your SkillSync account has been suspended and active sessions have been signed out.';
+  const htmlContent = buildEmailLayout({
+    title: 'Account suspended',
+    greetingName: name,
+    bodyCopy,
+    extraLines: [
+      'If you believe this was a mistake, please contact support to review your account.',
+    ],
+    footerNote: 'This is an automated security notice from SkillSync.',
+  });
+
+  const textContent = [
+    'SkillSync — Account suspended',
+    '',
+    `Hi ${name},`,
+    '',
+    bodyCopy,
+    'If you believe this was a mistake, please contact support to review your account.',
+  ].join('\n');
+
+  return { subject, htmlContent, textContent };
+}

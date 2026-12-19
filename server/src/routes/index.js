@@ -15,9 +15,11 @@ import createProfileRoutes from './profileRoutes.js';
 import createProjectRoutes from './projectRoutes.js';
 import createResumeRoutes from './resumeRoutes.js';
 import createRoadmapRoutes from './roadmapRoutes.js';
+import createSearchRoutes from './searchRoutes.js';
 import createSessionRoutes from './sessionRoutes.js';
 import createSkillRoutes from './skillRoutes.js';
 import createUserRoutes from './userRoutes.js';
+import createAdminRoutes from './adminRoutes.js';
 
 export function createApiRouter({
   emailService,
@@ -45,6 +47,11 @@ export function createApiRouter({
   applicationWriteRateLimitMax,
   sessionReadRateLimitMax,
   sessionWriteRateLimitMax,
+  searchRateLimitMax,
+  searchTypeTimeoutMs,
+  searchTypeRunners,
+  adminRateLimitMax,
+  auditWriter,
 } = {}) {
   const router = Router();
 
@@ -141,6 +148,22 @@ export function createApiRouter({
     createSessionRoutes({
       sessionReadRateLimitMax,
       sessionWriteRateLimitMax,
+    }),
+  );
+  router.use(
+    '/search',
+    createSearchRoutes({
+      searchRateLimitMax,
+      searchTypeTimeoutMs,
+      searchTypeRunners,
+    }),
+  );
+  router.use(
+    '/admin',
+    createAdminRoutes({
+      emailService,
+      adminRateLimitMax,
+      auditWriter,
     }),
   );
 

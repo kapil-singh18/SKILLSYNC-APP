@@ -291,6 +291,7 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ role: 1, isActive: 1, emailVerified: 1 });
+userSchema.index({ name: 1 });
 userSchema.index({ 'profile.skills.key': 1 });
 userSchema.index({ 'profile.isDiscoverable': 1 });
 

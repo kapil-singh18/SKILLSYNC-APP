@@ -13,6 +13,7 @@ import { PublicLayout } from './components/layout/PublicLayout';
 import { ToastViewport } from './components/ui';
 import { routeRegistry } from './lib/routes';
 import NotFoundPage from './pages/NotFoundPage';
+import { useAdminStore } from './store/adminStore';
 import { useApplicationStore } from './store/applicationStore';
 import { useAuthStore } from './store/authStore';
 import { useChatStore } from './store/chatStore';
@@ -69,6 +70,7 @@ function AuthSessionBridge() {
       useProjectStore.getState().resetProjectState();
       useResumeStore.getState().resetResumeState();
       useSessionStore.getState().resetSessionState();
+      useAdminStore.getState().resetAdminState();
       logout();
       if (hadToken) {
         addToast({

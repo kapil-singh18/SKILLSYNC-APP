@@ -38,6 +38,11 @@ export function createApp({
   applicationWriteRateLimitMax,
   sessionReadRateLimitMax,
   sessionWriteRateLimitMax,
+  searchRateLimitMax,
+  searchTypeTimeoutMs,
+  searchTypeRunners,
+  adminRateLimitMax,
+  auditWriter,
   requestLoggerMiddleware,
 } = {}) {
   const app = express();
@@ -96,6 +101,11 @@ export function createApp({
       applicationWriteRateLimitMax,
       sessionReadRateLimitMax,
       sessionWriteRateLimitMax,
+      searchRateLimitMax,
+      searchTypeTimeoutMs,
+      searchTypeRunners,
+      adminRateLimitMax,
+      auditWriter,
     }),
   );
 

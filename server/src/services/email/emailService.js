@@ -4,6 +4,7 @@ import { createUnsubscribeToken } from '../../utils/unsubscribeToken.js';
 import createBrevoProvider from './brevoProvider.js';
 import createConsoleProvider from './consoleProvider.js';
 import {
+  accountSuspendedTemplate,
   notificationEmailTemplate,
   passwordChangedTemplate,
   passwordResetTemplate,
@@ -178,6 +179,17 @@ export function createEmailService(provider = selectDefaultProvider()) {
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
         },
         emailType: 'unread_messages_reminder',
+      });
+    },
+
+    async sendAccountSuspendedNotice({ user }) {
+      const template = accountSuspendedTemplate({
+        name: user.name,
+      });
+      return dispatch({
+        to: { email: user.email, name: user.name },
+        ...template,
+        emailType: 'account_suspended',
       });
     },
   };

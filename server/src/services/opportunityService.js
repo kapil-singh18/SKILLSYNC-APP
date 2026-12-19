@@ -922,6 +922,52 @@ export async function reportOpportunity(user, opportunityId, { reason, details }
   }
 }
 
+export async function closeOpenOpportunitiesForSuspendedUser(
+  userId,
+  { now = new Date() } = {},
+) {
+  const openOpps = await Opportunity.find({
+    poster: userId,
+    status: 'open',
+  })
+    .select('_id title')
+    .lean();
+
+  if (openOpps.length === 0) {
+    return 0;
+  }
+
+  const oppIds = openOpps.map((o) => o._id);
+  await Opportunity.updateMany(
+    { _id: { $in: oppIds }, status: 'open' },
+    { $set: { status: 'closed', closedAt: now } },
+  );
+
+  const activeApps = await Application.find({
+    kind: 'opportunity',
+    opportunity: { $in: oppIds },
+    status: { $in: ['submitted', 'under_review', 'shortlisted', 'interview'] },
+  })
+    .select('applicant opportunity')
+    .lean();
+
+  const titleById = new Map(openOpps.map((o) => [o._id.toString(), o.title]));
+  for (const app of activeApps) {
+    const oppIdStr = app.opportunity?.toString();
+    notify({
+      type: 'opportunity_closed',
+      userId: app.applicant,
+      actor: null,
+      data: {
+        opportunityId: oppIdStr,
+        opportunityTitle: titleById.get(oppIdStr) || 'an opportunity',
+      },
+    }).catch(() => {});
+  }
+
+  return openOpps.length;
+}
+
 export default {
   browseOpportunities,
   getMyOpportunities,
@@ -930,4 +976,5 @@ export default {
   updateOpportunity,
   updateOpportunityStatus,
   reportOpportunity,
+  closeOpenOpportunitiesForSuspendedUser,
 };

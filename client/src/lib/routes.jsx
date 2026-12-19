@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Map,
   MessageSquare,
+  Shield,
   User,
   Users,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ const RegisterPage = lazy(() => import('../pages/auth/RegisterPage'));
 const VerifyEmailPage = lazy(() => import('../pages/auth/VerifyEmailPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
+const AdminPage = lazy(() => import('../pages/AdminPage'));
 
 /**
  * Central route registry.
@@ -347,10 +349,30 @@ export const routeRegistry = [
     enabled: true,
     nav: null,
   },
+  {
+    path: '/admin',
+    element: AdminPage,
+    layout: 'app',
+    guard: 'role',
+    roles: ['admin'],
+    enabled: true,
+    nav: {
+      label: 'Admin',
+      icon: Shield,
+      enabled: true,
+      roles: ['admin'],
+    },
+  },
 ];
 
-export function getEnabledAppNavRoutes() {
-  return routeRegistry.filter(
-    (route) => route.layout === 'app' && route.enabled && route.nav?.enabled,
-  );
+export function getEnabledAppNavRoutes(userRole) {
+  return routeRegistry.filter((route) => {
+    if (route.layout !== 'app' || !route.enabled || !route.nav?.enabled) {
+      return false;
+    }
+    if (Array.isArray(route.nav.roles) && route.nav.roles.length > 0) {
+      return Boolean(userRole && route.nav.roles.includes(userRole));
+    }
+    return true;
+  });
 }

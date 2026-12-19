@@ -48,6 +48,8 @@ const reportSchema = new Schema(
 
 reportSchema.index({ reporter: 1, targetId: 1 }, { unique: true });
 reportSchema.index({ reporter: 1, createdAt: -1 });
+reportSchema.index({ status: 1, createdAt: -1 });
+reportSchema.index({ targetId: 1, status: 1 });
 
 const Report =
   mongoose.models.Report || mongoose.model('Report', reportSchema);
